@@ -15,7 +15,7 @@
   \******************/
 /***/ ((__unused_webpack_module, __unused_webpack_exports, __webpack_require__) => {
 
-eval("// For more comments about what's going on here, check out the `hello_world`\n// example.\n__webpack_require__.e(/*! import() */ \"pkg_index_js\").then(__webpack_require__.bind(__webpack_require__, /*! ./pkg */ \"./pkg/index.js\"))\n  .catch(console.error);\n\n//# sourceURL=webpack:///./index.js?");
+eval("// For more comments about what's going on here, check out the `hello_world`\n// example.\n__webpack_require__.e(/*! import() */ \"pkg_index_js\").then(__webpack_require__.bind(__webpack_require__, /*! ./pkg */ \"./pkg/index.js\")).then(wasm => {\n  let renderer = wasm.init();\n\n  document.getElementById('change-color').addEventListener('click', () => {\n    const red = document.getElementById('red').value;\n    const green = document.getElementById('green').value;\n    const blue = document.getElementById('blue').value;\n\n    wasm.change_color(renderer, red, green, blue);\n  });\n}).catch(console.error);\n\n\n//# sourceURL=webpack:///./index.js?");
 
 /***/ })
 
