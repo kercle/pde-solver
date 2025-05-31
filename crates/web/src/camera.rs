@@ -1,0 +1,80 @@
+use math::linalg::{Mat4, Vec3};
+
+pub trait Camera {
+    fn get_model_view_matrix(&self) -> Mat4<f32>;
+    fn get_projection_matrix(&self) -> Mat4<f32>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct LookAtTargetCamera {
+    target: Vec3<f32>,
+    position: Vec3<f32>,
+    near: f32,
+    far: f32,
+    fov: f32,
+    width: f32,
+    height: f32,
+}
+
+impl LookAtTargetCamera {
+    pub fn new(
+        target: Vec3<f32>,
+        position: Vec3<f32>,
+        near: f32,
+        far: f32,
+        fov: f32,
+        width: f32,
+        height: f32,
+    ) -> Self {
+        LookAtTargetCamera {
+            target,
+            position,
+            near,
+            far,
+            fov,
+            width,
+            height,
+        }
+    }
+
+    pub fn set_position(&mut self, position: Vec3<f32>) {
+        self.position = position;
+    }
+
+    pub fn get_position(&self) -> Vec3<f32> {
+        self.position
+    }
+}
+
+impl Camera for LookAtTargetCamera {
+    fn get_model_view_matrix(&self) -> Mat4<f32> {
+        let forward = (self.target - self.position).unit_vector();
+        let right = Vec3::new(0.0, 1.0, 0.0).cross(forward).unit_vector();
+        let up = forward.cross(right).unit_vector();
+
+        Mat4::from([
+            [right.x, up.x, -forward.x, 0.0],
+            [right.y, up.y, -forward.y, 0.0],
+            [right.z, up.z, -forward.z, 0.0],
+            [
+                -right.dot(self.position),
+                -up.dot(self.position),
+                forward.dot(self.position),
+                1.0,
+            ],
+        ])
+    }
+
+    fn get_projection_matrix(&self) -> Mat4<f32> {
+        let aspect_ratio = self.width / self.height;
+        let f = 1.0 / (self.fov * 0.5).tan();
+        let range_inv = 1.0 / (self.near - self.far);
+
+        Mat4::from([
+            [f / aspect_ratio, 0.0, 0.0, 0.0],
+            [0.0, f, 0.0, 0.0],
+            [0.0, 0.0, (self.near + self.far) * range_inv, -1.0],
+            [0.0, 0.0, self.near * self.far * range_inv * 2.0, 0.0],
+        ])
+    }
+}
