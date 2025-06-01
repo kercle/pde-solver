@@ -96,7 +96,7 @@ pub mod d2 {
             let mut b = VecN::<T>::zeros(dimu);
             let mut u_sol = VecN::<T>::zeros(dimu);
 
-            let triangle_iter = self.mesh.iter_triangle_indexes().zip(self.mesh.iter());
+            let triangle_iter = self.mesh.iter_triangle_indices().zip(self.mesh.iter());
 
             for (vert_indices, triangle) in triangle_iter {
                 let (mat_t, vec_s) = reference_element_affine(triangle);
@@ -138,7 +138,28 @@ pub mod d2 {
                 }
             }
 
-            
+            let mut b_correction = VecN::<T>::zeros(dimu); // Placeholder for boundary condition correction
+            for idx in self.mesh.iter_boundary_indices() {
+                let p = self
+                    .mesh
+                    .get_vertex(idx)
+                    .ok_or("Boundary vertex index out of bounds")?;
+
+                b_correction[idx] = (self.boundary_function)(*p);
+            }
+
+            b = &b - (&a * &b_correction);
+
+            // % Reduced linear system
+
+            // A=A(intvec,intvec);
+            // b=b(intvec);
+            // redusol=A\b;       % solution of the reduced linear system
+
+            // % reconstruction of complete solution vector
+
+            // usol(intvec)=redusol;
+            // usol(bcvec)=boundarycond;
 
             Ok(())
         }

@@ -22,7 +22,7 @@ impl<T: Clone> Iterator for MeshIterator<'_, T> {
 pub struct TriangleMesh<T> {
     vertices: Vec<T>,
     triangles: Vec<(usize, usize, usize)>,
-    _boundary: Vec<usize>,
+    boundary: Vec<usize>,
 }
 
 impl<T: Clone> TriangleMesh<T> {
@@ -55,8 +55,16 @@ impl<T: Clone> TriangleMesh<T> {
         }
     }
 
-    pub fn iter_triangle_indexes(&self) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
+    pub fn iter_triangle_indices(&self) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
         self.triangles.iter().cloned()
+    }
+
+    pub fn iter_boundary_indices(&self) -> impl Iterator<Item = usize> + '_ {
+        self.boundary.iter().cloned()
+    }
+
+    pub fn iter_internal_indices(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.vertex_count()).filter(|i| !self.boundary.contains(i))
     }
 }
 
@@ -88,7 +96,7 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
         Self {
             vertices,
             triangles,
-            _boundary: boundary,
+            boundary,
         }
     }
 
@@ -163,7 +171,7 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
         TriangleMesh {
             vertices,
             triangles,
-            _boundary: boundary,
+            boundary,
         }
     }
 }
