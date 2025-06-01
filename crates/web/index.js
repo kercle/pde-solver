@@ -1,10 +1,22 @@
 // For more comments about what's going on here, check out the `hello_world`
 // example.
 import('./pkg').then(wasm => {
+  let canvas = document.getElementById('canvas');
+  canvas.width = window.innerWidth;
+
   let renderer = wasm.init();
-  let scene = wasm.init_scene();
+  let scene = wasm.init_scene(canvas.clientWidth, canvas.clientHeight);
 
   wasm.draw_scene(renderer, scene);
+
+  window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = 800; // Fixed height for simplicity
+
+    console.log(`Resizing canvas to ${canvas.width}x${canvas.height}`);
+
+    wasm.resize_viewport(renderer, scene, canvas.width, canvas.height);
+  });
 
   document.getElementById('change-color').addEventListener('click', () => {
     scene.red = document.getElementById('red').value / 255.0;
@@ -14,7 +26,6 @@ import('./pkg').then(wasm => {
     wasm.draw_scene(renderer, scene);
   });
 
-  let canvas = document.getElementById('canvas');
   let isDragging = false;
   let lastX = 0;
   let lastY = 0;

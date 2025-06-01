@@ -44,6 +44,14 @@ impl LookAtTargetCamera {
     pub fn get_position(&self) -> Vec3<f32> {
         self.position
     }
+
+    pub fn set_width(&mut self, width: f32) {
+        self.width = width;
+    }
+
+    pub fn set_height(&mut self, height: f32) {
+        self.height = height;
+    }
 }
 
 impl Camera for LookAtTargetCamera {

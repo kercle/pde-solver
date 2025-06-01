@@ -123,14 +123,14 @@ pub fn init() -> Result<Renderer, JsValue> {
 }
 
 #[wasm_bindgen]
-pub fn init_scene() -> TestScene {
+pub fn init_scene(width: f32, height: f32) -> TestScene {
     let camera = LookAtTargetCamera::new(
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(0.0, 2.2, -3.0),
         0.1,
         100.0,
         45.0,
-        2.0,
+        2.0 * width / height,
         2.0,
     );
 
@@ -138,7 +138,7 @@ pub fn init_scene() -> TestScene {
     let green = 0.0;
     let blue = 0.0;
 
-    let mesh = TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 100, 100);
+    let mesh: TriangleMesh<Vec2<f32>> = TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 40, 40);
 
     TestScene {
         camera,
@@ -147,6 +147,20 @@ pub fn init_scene() -> TestScene {
         green,
         blue,
     }
+}
+
+#[wasm_bindgen]
+pub fn resize_viewport(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    width: f32,
+    height: f32,
+) -> Result<(), JsValue> {
+    scene.camera.set_width(2.0 * width / height);
+    scene.camera.set_height(2.0);
+    renderer.draw_scene(scene)?;
+
+    Ok(())
 }
 
 #[wasm_bindgen]

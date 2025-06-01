@@ -26,7 +26,7 @@ float edgeFactor() {
 
 void main() {
     if (mode == SOLID_COLOR) {
-        vec3 heightColor = vec3(0.0, 0.0, sin(10.0 * vPosition.y) * 0.25 + 0.75);
+        vec3 heightColor = color.xyz * sin(10.0 * vPosition.y) * 0.25 + 0.75;
         outColor = vec4(min(vec3(edgeFactor()), heightColor), 1.0);
     } else {
         outColor = solidColor();
