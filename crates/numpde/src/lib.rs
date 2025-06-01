@@ -25,22 +25,23 @@ pub mod d2 {
         (transform_matrix, shift_vector)
     }
 
-    pub struct PoissonProblem<T: Float> {
+    pub struct PoissonProblem<'a, T: Float> {
         mesh: TriangleMesh<Vec2<T>>,
-        source_function: Box<dyn Fn(Vec2<T>) -> T>,
-        boundary_function: Box<dyn Fn(Vec2<T>) -> T>,
+        source_function: Box<dyn Fn(Vec2<T>) -> T + 'a>,
+        boundary_function: Box<dyn Fn(Vec2<T>) -> T + 'a>,
 
+        // precomputed data:
         quadrature_data: Vec<(T, T, T)>, // xnod, ynod, weight
         shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function values
         dx_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in x
         dy_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in y
     }
 
-    impl<T: Float + std::fmt::Debug> PoissonProblem<T> {
+    impl<'a, T: Float + std::fmt::Debug> PoissonProblem<'a, T> {
         pub fn new(
             mesh: TriangleMesh<Vec2<T>>,
-            source_function: impl Fn(Vec2<T>) -> T,
-            boundary_function: impl Fn(Vec2<T>) -> T,
+            source_function: impl Fn(Vec2<T>) -> T + 'a,
+            boundary_function: impl Fn(Vec2<T>) -> T + 'a,
         ) -> Self {
             let (xnod, ynod, weight) = quad5();
 
