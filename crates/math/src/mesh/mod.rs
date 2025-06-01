@@ -22,12 +22,16 @@ impl<T: Clone> Iterator for MeshIterator<'_, T> {
 pub struct TriangleMesh<T> {
     vertices: Vec<T>,
     triangles: Vec<(usize, usize, usize)>,
-    boundary: Vec<usize>,
+    _boundary: Vec<usize>,
 }
 
 impl<T: Clone> TriangleMesh<T> {
     pub fn len(&self) -> usize {
         self.triangles.len()
+    }
+
+    pub fn vertex_count(&self) -> usize {
+        self.vertices.len()
     }
 
     pub fn get_vertex(&self, index: usize) -> Option<&T> {
@@ -80,7 +84,7 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
         Self {
             vertices,
             triangles,
-            boundary,
+            _boundary: boundary,
         }
     }
 
@@ -155,7 +159,7 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
         TriangleMesh {
             vertices,
             triangles,
-            boundary,
+            _boundary: boundary,
         }
     }
 }

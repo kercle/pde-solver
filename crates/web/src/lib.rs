@@ -142,9 +142,9 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
     // let mesh: TriangleMesh<Vec2<f32>> =
     //     TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 40, 40);
     let mesh = TriangleMesh::from_matlab_data(
-        &numpde::reference::femp1_poisson::meshes::P1,
-        &numpde::reference::femp1_poisson::meshes::T1,
-        &numpde::reference::femp1_poisson::meshes::E1,
+        &numpde::reference_data::femp1_poisson::meshes::P1,
+        &numpde::reference_data::femp1_poisson::meshes::T1,
+        &numpde::reference_data::femp1_poisson::meshes::E1,
     );
 
     TestScene {
