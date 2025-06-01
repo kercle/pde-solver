@@ -12,13 +12,44 @@ impl<T: Float> Vec2<T> {
     pub fn new(x: T, y: T) -> Self {
         Vec2 { x, y }
     }
+
+    pub fn norm_l1(&self) -> T {
+        self.x.abs() + self.y.abs()
+    }
 }
 
+impl<T: Float> ops::Add for Vec2<T> {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Vec2 {
+            x: self.x + other.x,
+            y: self.y + other.y,
+        }
+    }
+}
+
+impl<T: Float> ops::Sub for Vec2<T> {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Vec2 {
+            x: self.x - other.x,
+            y: self.y - other.y,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mat2<T> {
     m: [[T; 2]; 2],
 }
 
 impl<T: Float> Mat2<T> {
+    pub fn from_slices(m: [[T; 2]; 2]) -> Self {
+        Mat2 { m }
+    }
+
     pub fn identity() -> Self {
         Mat2 {
             m: [[T::one(), T::zero()], [T::zero(), T::one()]],
@@ -53,6 +84,10 @@ impl<T: Float> Mat2<T> {
             ],
         })
     }
+
+    pub fn norm_l1(&self) -> T {
+        self.m[0][0].abs() + self.m[0][1].abs() + self.m[1][0].abs() + self.m[1][1].abs()
+    }
 }
 
 impl<T: Float> ops::Add for Mat2<T> {
@@ -63,6 +98,19 @@ impl<T: Float> ops::Add for Mat2<T> {
             m: [
                 [self.m[0][0] + other.m[0][0], self.m[0][1] + other.m[0][1]],
                 [self.m[1][0] + other.m[1][0], self.m[1][1] + other.m[1][1]],
+            ],
+        }
+    }
+}
+
+impl<T: Float> ops::Sub for Mat2<T> {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Mat2 {
+            m: [
+                [self.m[0][0] - other.m[0][0], self.m[0][1] - other.m[0][1]],
+                [self.m[1][0] - other.m[1][0], self.m[1][1] - other.m[1][1]],
             ],
         }
     }

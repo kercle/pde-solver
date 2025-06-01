@@ -43,7 +43,7 @@ impl<T: Float> VecN<T> {
         result
     }
 
-    pub fn norm2(&self) -> T {
+    pub fn norm_l2(&self) -> T {
         self.dot(self).sqrt()
     }
 }

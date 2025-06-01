@@ -103,7 +103,8 @@ impl DrawScene for TestScene {
         renderer.clear(1.0, 1.0, 1.0);
         renderer.sync_camera(&self.camera)?;
 
-        self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
+        // self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
+        self.plot_function(renderer, &|_x, _y| 0.0)?;
 
         self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
 
@@ -138,7 +139,12 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
     let green = 0.0;
     let blue = 0.0;
 
-    let mesh: TriangleMesh<Vec2<f32>> = TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 40, 40);
+    // let mesh: TriangleMesh<Vec2<f32>> =
+    //     TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 40, 40);
+    let mesh = TriangleMesh::from_matlab_data(
+        &numpde::reference::femp1_poisson::meshes::P1,
+        &numpde::reference::femp1_poisson::meshes::T1,
+    );
 
     TestScene {
         camera,

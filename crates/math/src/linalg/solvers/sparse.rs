@@ -115,7 +115,7 @@ mod tests {
 
         // CG without preconditioner
         let x = solve_cg(a.clone(), b.clone(), tol, max_iter, None);
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
 
         // CG with Jacobi preconditioner
         let x = solve_cg(
@@ -125,11 +125,11 @@ mod tests {
             max_iter,
             Some(&preconditioners::jacobi),
         );
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
 
         // CGS without preconditioner
         let x = solve_cgs(a.clone(), b.clone(), tol, max_iter, None);
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
 
         // CGS with Jacobi preconditioner
         let x = solve_cgs(
@@ -140,7 +140,7 @@ mod tests {
             Some(&preconditioners::jacobi),
         );
         dbg!(&x);
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
     }
 
     #[test]
@@ -159,7 +159,7 @@ mod tests {
         let expected = VecN::from_slice(&[-4.0, 3.0, -3.0, 3.0, 1.0]);
 
         let x = solve_cgs(a.clone(), b.clone(), tol, max_iter, None);
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
 
         let x = solve_cgs(
             a.clone(),
@@ -168,7 +168,7 @@ mod tests {
             max_iter,
             Some(&preconditioners::jacobi),
         );
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
     }
 
     #[test]
@@ -191,7 +191,7 @@ mod tests {
             max_iter,
             Some(&preconditioners::jacobi),
         );
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
 
         let b = VecN::from_slice(&[1.0, 1.0, 1.0]);
         let expected = VecN::from_slice(&[1.0, -1.0, 0.0]);
@@ -203,6 +203,6 @@ mod tests {
             max_iter,
             Some(&preconditioners::jacobi),
         );
-        assert!((&x - &expected).norm2() < tol);
+        assert!((&x - &expected).norm_l2() < tol);
     }
 }

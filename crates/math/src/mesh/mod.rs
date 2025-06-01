@@ -52,6 +52,27 @@ impl<T: Clone> TriangleMesh<T> {
 }
 
 impl<T: Float> TriangleMesh<Vec2<T>> {
+    pub fn from_matlab_data(vertices_raw: &[[T; 2]], triangles_raw: &[[usize; 4]]) -> Self {
+        let mut vertices = Vec::new();
+        for vertex in vertices_raw {
+            vertices.push(Vec2::new(vertex[0], vertex[1]));
+        }
+
+        let mut triangles = Vec::new();
+        for triangle in triangles_raw {
+            // Convert 1-based indices to 0-based
+            let a = triangle[0] - 1;
+            let b = triangle[1] - 1;
+            let c = triangle[2] - 1;
+            triangles.push((a, b, c));
+        }
+
+        Self {
+            vertices,
+            triangles,
+        }
+    }
+
     pub fn regular_lattice(
         xbound: (T, T),
         ybound: (T, T),
