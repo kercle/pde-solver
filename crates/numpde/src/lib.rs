@@ -1,7 +1,7 @@
 pub mod reference_data;
 mod shape;
 
-mod d2 {
+pub mod d2 {
     use math::{
         apply_zipped,
         linalg::{Mat2, MatCoo, Vec2, VecN},
@@ -25,10 +25,15 @@ mod d2 {
         (transform_matrix, shift_vector)
     }
 
-    struct PoissonProblem<T: Float> {
+    pub struct PoissonProblem<T: Float> {
         mesh: TriangleMesh<Vec2<T>>,
         source_function: Box<dyn Fn(Vec2<T>) -> T>,
         boundary_function: Box<dyn Fn(Vec2<T>) -> T>,
+
+        quadrature_data: Vec<(T, T, T)>, // xnod, ynod, weight
+        shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function values
+        dx_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in x
+        dy_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in y
     }
 
     impl<T: Float + From<f64>> PoissonProblem<T> {
@@ -37,23 +42,7 @@ mod d2 {
             source_function: Box<dyn Fn(Vec2<T>) -> T>,
             boundary_function: Box<dyn Fn(Vec2<T>) -> T>,
         ) -> Self {
-            PoissonProblem {
-                mesh,
-                source_function,
-                boundary_function,
-            }
-        }
-
-        pub fn solve(&self) {
-            let dimu = self.mesh.vertex_count(); // dimension of the discrete space
-            let dimelu = 3; // number of dof per element
-
-            let a = MatCoo::<T>::new(dimu, dimu);
-            let b = VecN::<T>::zeros(dimu);
-            let mut u_sol = VecN::<T>::zeros(dimu);
-
             let (xnod, ynod, weight) = quad5();
-            let npts = weight.len();
 
             let sh = apply_zipped!(
                 |x: f64, y: f64| { Shape1::<T>::eval(x.into(), y.into()) },
@@ -72,6 +61,77 @@ mod d2 {
                 xnod,
                 ynod
             );
+
+            let quadrature_data = xnod
+                .iter()
+                .zip(ynod.iter())
+                .zip(weight.iter())
+                .map(|((&x, &y), &w)| (x.into(), y.into(), w.into()))
+                .collect();
+
+            PoissonProblem {
+                mesh,
+                source_function,
+                boundary_function,
+
+                quadrature_data,
+                shape_data: sh,
+                dx_shape_data: dx_sh,
+                dy_shape_data: dy_sh,
+            }
+        }
+
+        pub fn solve(&self) -> Result<(), String> {
+            let dimu = self.mesh.vertex_count(); // dimension of the discrete space
+            let dimelu = 3; // number of dof per element
+
+            let mut a = MatCoo::<T>::new(dimu, dimu);
+            let mut b = VecN::<T>::zeros(dimu);
+            let mut u_sol = VecN::<T>::zeros(dimu);
+
+            let triangle_iter = self.mesh.iter_triangle_indexes().zip(self.mesh.iter());
+
+            for (vert_indices, triangle) in triangle_iter {
+                let (mat_t, vec_s) = reference_element_affine(triangle);
+
+                let mat_t_trans_inv = mat_t
+                    .transpose()
+                    .inverse()
+                    .ok_or("Failed to compute inverse of transformation matrix")?;
+
+                let jacobian = mat_t.det();
+
+                for k in 0..self.quadrature_data.len() {
+                    let (x, y, w) = &self.quadrature_data[k];
+
+                    let pp = mat_t * Vec2::new(*x, *y) + vec_s;
+                    let dv = *w * jacobian * 0.5.into();
+
+                    let src = (self.source_function)(pp);
+
+                    let vert_indices = [vert_indices.0, vert_indices.1, vert_indices.2];
+
+                    for j in 0..dimelu {
+                        let jj = vert_indices[j];
+                        let dxsh = self.dx_shape_data[k][j];
+                        let dysh = self.dy_shape_data[k][j];
+                        let gradshj: Vec2<T> = mat_t_trans_inv * Vec2::new(dxsh, dysh);
+
+                        for i in 0..dimelu {
+                            let ii = vert_indices[i];
+                            let dxshi = self.dx_shape_data[k][i];
+                            let dyshi = self.dy_shape_data[k][i];
+                            let gradshi = mat_t_trans_inv * Vec2::new(dxshi, dyshi);
+
+                            a[(jj, ii)] = a[(jj, ii)] + gradshi.dot(&gradshj) * dv;
+                        }
+
+                        b[jj] = b[jj] + src * self.shape_data[k][j] * dv;
+                    }
+                }
+            }
+
+            Ok(())
         }
     }
 

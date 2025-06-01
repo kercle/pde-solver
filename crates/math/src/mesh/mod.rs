@@ -54,6 +54,10 @@ impl<T: Clone> TriangleMesh<T> {
             index: 0,
         }
     }
+
+    pub fn iter_triangle_indexes(&self) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
+        self.triangles.iter().cloned()
+    }
 }
 
 impl<T: Float> TriangleMesh<Vec2<T>> {

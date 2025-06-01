@@ -16,18 +16,18 @@ pub mod d2 {
     }
 
     impl<T: Float> ShapeFunction<T> for Shape1<T> {
-        type OutputType = (T, T, T);
+        type OutputType = [T; 3];
 
         fn eval(x: T, y: T) -> Self::OutputType {
-            (T::one() - x - y, x, y)
+            [T::one() - x - y, x, y]
         }
 
         fn eval_dx(_x: T, _y: T) -> Self::OutputType {
-            (-T::one(), T::one(), T::zero())
+            [-T::one(), T::one(), T::zero()]
         }
 
         fn eval_dy(_x: T, _y: T) -> Self::OutputType {
-            (-T::one(), T::zero(), T::one())
+            [-T::one(), T::zero(), T::one()]
         }
     }
 }

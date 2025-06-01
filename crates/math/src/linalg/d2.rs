@@ -13,6 +13,10 @@ impl<T: Float> Vec2<T> {
         Vec2 { x, y }
     }
 
+    pub fn dot(&self, other: &Self) -> T {
+        self.x * other.x + self.y * other.y
+    }
+
     pub fn norm_l1(&self) -> T {
         self.x.abs() + self.y.abs()
     }
@@ -68,12 +72,12 @@ impl<T: Float> Mat2<T> {
         }
     }
 
-    pub fn determinant(&self) -> T {
+    pub fn det(&self) -> T {
         self.m[0][0] * self.m[1][1] - self.m[0][1] * self.m[1][0]
     }
 
     pub fn inverse(&self) -> Option<Self> {
-        let det = self.determinant();
+        let det = self.det();
         if det.abs() <= Float::epsilon() {
             return None;
         }
