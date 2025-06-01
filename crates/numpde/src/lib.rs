@@ -36,28 +36,28 @@ pub mod d2 {
         dy_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in y
     }
 
-    impl<T: Float + From<f64>> PoissonProblem<T> {
+    impl<T: Float + std::fmt::Debug> PoissonProblem<T> {
         pub fn new(
             mesh: TriangleMesh<Vec2<T>>,
-            source_function: Box<dyn Fn(Vec2<T>) -> T>,
-            boundary_function: Box<dyn Fn(Vec2<T>) -> T>,
+            source_function: impl Fn(Vec2<T>) -> T,
+            boundary_function: impl Fn(Vec2<T>) -> T,
         ) -> Self {
             let (xnod, ynod, weight) = quad5();
 
             let sh = apply_zipped!(
-                |x: f64, y: f64| { Shape1::<T>::eval(x.into(), y.into()) },
+                |x: f64, y: f64| { Shape1::<T>::eval(T::from(x).unwrap(), T::from(y).unwrap()) },
                 xnod,
                 ynod
             );
 
             let dx_sh = apply_zipped!(
-                |x: f64, y: f64| { Shape1::<T>::eval_dx(x.into(), y.into()) },
+                |x: f64, y: f64| { Shape1::<T>::eval_dx(T::from(x).unwrap(), T::from(y).unwrap()) },
                 xnod,
                 ynod
             );
 
             let dy_sh = apply_zipped!(
-                |x: f64, y: f64| { Shape1::<T>::eval_dy(x.into(), y.into()) },
+                |x: f64, y: f64| { Shape1::<T>::eval_dy(T::from(x).unwrap(), T::from(y).unwrap()) },
                 xnod,
                 ynod
             );
@@ -66,13 +66,19 @@ pub mod d2 {
                 .iter()
                 .zip(ynod.iter())
                 .zip(weight.iter())
-                .map(|((&x, &y), &w)| (x.into(), y.into(), w.into()))
+                .map(|((&x, &y), &w)| {
+                    (
+                        T::from(x).unwrap(),
+                        T::from(y).unwrap(),
+                        T::from(w).unwrap(),
+                    )
+                })
                 .collect();
 
             PoissonProblem {
                 mesh,
-                source_function,
-                boundary_function,
+                source_function: Box::new(source_function),
+                boundary_function: Box::new(boundary_function),
 
                 quadrature_data,
                 shape_data: sh,
@@ -105,7 +111,7 @@ pub mod d2 {
                     let (x, y, w) = &self.quadrature_data[k];
 
                     let pp = mat_t * Vec2::new(*x, *y) + vec_s;
-                    let dv = *w * jacobian * 0.5.into();
+                    let dv = *w * jacobian * T::from(0.5).unwrap();
 
                     let src = (self.source_function)(pp);
 
@@ -130,6 +136,8 @@ pub mod d2 {
                     }
                 }
             }
+
+            dbg!(a);
 
             Ok(())
         }
@@ -166,20 +174,20 @@ pub mod d2 {
             let sh = apply_zipped!(|x: f64, y: f64| { Shape1::<f64>::eval(x, y) }, xnod, ynod);
 
             let expected_sh = [
-                (0.333333, 0.333333, 0.333333),
-                (0.470142, 0.059716, 0.470142),
-                (0.059716, 0.470142, 0.470142),
-                (0.470142, 0.470142, 0.059716),
-                (0.101287, 0.797427, 0.101287),
-                (0.797427, 0.101287, 0.101287),
-                (0.101287, 0.101287, 0.797427),
+                [0.333333, 0.333333, 0.333333],
+                [0.470142, 0.059716, 0.470142],
+                [0.059716, 0.470142, 0.470142],
+                [0.470142, 0.470142, 0.059716],
+                [0.101287, 0.797427, 0.101287],
+                [0.797427, 0.101287, 0.101287],
+                [0.101287, 0.101287, 0.797427],
             ];
 
-            apply_zipped!(
-                |(u0, u1, u2): (f64, f64, f64), (v0, v1, v2): (f64, f64, f64)| {
-                    assert!((u0 - v0).abs() < 1e-6);
-                    assert!((u1 - v1).abs() < 1e-6);
-                    assert!((u2 - v2).abs() < 1e-6);
+            let _ = apply_zipped!(
+                |u: [f64; 3], v: [f64; 3]| {
+                    assert!((u[0] - v[0]).abs() < 1e-6);
+                    assert!((u[1] - v[1]).abs() < 1e-6);
+                    assert!((u[2] - v[2]).abs() < 1e-6);
                 },
                 sh,
                 expected_sh
@@ -192,20 +200,20 @@ pub mod d2 {
             );
 
             let expected_dx_sh = [
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
-                (-1.0, 1.0, 0.0),
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [-1.0, 1.0, 0.0],
             ];
 
-            apply_zipped!(
-                |(u0, u1, u2): (f64, f64, f64), (v0, v1, v2): (f64, f64, f64)| {
-                    assert!((u0 - v0).abs() < 1e-6);
-                    assert!((u1 - v1).abs() < 1e-6);
-                    assert!((u2 - v2).abs() < 1e-6);
+            let _ = apply_zipped!(
+                |u: [f64; 3], v: [f64; 3]| {
+                    assert!((u[0] - v[0]).abs() < 1e-6);
+                    assert!((u[1] - v[1]).abs() < 1e-6);
+                    assert!((u[2] - v[2]).abs() < 1e-6);
                 },
                 dx_sh,
                 expected_dx_sh
@@ -218,24 +226,43 @@ pub mod d2 {
             );
 
             let expected_dy_sh = [
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
-                (-1.0, 0.0, 1.0),
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
+                [-1.0, 0.0, 1.0],
             ];
 
-            apply_zipped!(
-                |(u0, u1, u2): (f64, f64, f64), (v0, v1, v2): (f64, f64, f64)| {
-                    assert!((u0 - v0).abs() < 1e-6);
-                    assert!((u1 - v1).abs() < 1e-6);
-                    assert!((u2 - v2).abs() < 1e-6);
+            let _ = apply_zipped!(
+                |u: [f64; 3], v: [f64; 3]| {
+                    assert!((u[0] - v[0]).abs() < 1e-6);
+                    assert!((u[1] - v[1]).abs() < 1e-6);
+                    assert!((u[2] - v[2]).abs() < 1e-6);
                 },
                 dy_sh,
                 expected_dy_sh
             );
+        }
+
+        #[test]
+        fn test_poisson_problem_mesh_1() {
+            let mesh = TriangleMesh::from_matlab_data(
+                &crate::reference_data::femp1_poisson::meshes::P1,
+                &crate::reference_data::femp1_poisson::meshes::T1,
+                &crate::reference_data::femp1_poisson::meshes::E1,
+            );
+
+            let poisson_problem = PoissonProblem::new(
+                mesh,
+                |p| p.x * p.x + p.y * p.y, // x²+y²
+                |_| 0.0,                   // Dirichlet boundary condition
+            );
+
+            poisson_problem
+                .solve()
+                .expect("Failed to solve Poisson problem");
         }
     }
 }
