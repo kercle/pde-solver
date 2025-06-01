@@ -138,7 +138,7 @@ pub mod d2 {
                 }
             }
 
-            dbg!(a);
+            
 
             Ok(())
         }
@@ -148,6 +148,7 @@ pub mod d2 {
     mod tests {
         use super::*;
         use math::mesh::Triangle;
+        use num_traits::Pow;
 
         #[test]
         fn test_reference_element_affine() {
@@ -257,8 +258,8 @@ pub mod d2 {
 
             let poisson_problem = PoissonProblem::new(
                 mesh,
-                |p| p.x * p.x + p.y * p.y, // x²+y²
-                |_| 0.0,                   // Dirichlet boundary condition
+                |p| -2.0f32 * (p.x.pow(2) + p.y.pow(2) - 2.0f32), // -2(x²+y²-2)
+                |_| 0.0,                                          // Dirichlet boundary condition
             );
 
             poisson_problem
