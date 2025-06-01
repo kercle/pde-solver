@@ -5,7 +5,7 @@ precision highp float;
 const int SOLID_COLOR = 0;
 const int COLOR_GRADIENT = 1;
 
-const float lineWidth = 0.6;
+const float lineWidth = 1.0;
 
 uniform int mode;
 uniform vec3 color;
@@ -20,8 +20,8 @@ vec4 solidColor() {
 
 float edgeFactor() {
     vec3 d = fwidth(vbc);
-    vec3 f = step(d * lineWidth, vbc);
-    return min(min(f.x, f.y), f.z);
+    vec3 a3 = smoothstep(vec3(0.0), d * lineWidth, vbc);
+    return min(min(a3.x, a3.y), a3.z);
 }
 
 void main() {
