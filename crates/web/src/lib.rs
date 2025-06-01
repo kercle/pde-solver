@@ -2,15 +2,25 @@ mod camera;
 mod renderer;
 
 use camera::LookAtTargetCamera;
-use math::linalg::{Mat3, Vec3};
+use math::{
+    linalg::{Mat3, Vec2, Vec3},
+    mesh::{Triangle, TriangleMesh},
+};
 use wasm_bindgen::prelude::*;
 
 use renderer::{DrawScene, Renderer};
-use web_sys::{WebGl2RenderingContext, js_sys};
+use web_sys::WebGl2RenderingContext;
+
+pub enum PlotMode {
+    Faces,
+    Wires,
+}
 
 #[wasm_bindgen]
 pub struct TestScene {
     camera: LookAtTargetCamera,
+
+    mesh: TriangleMesh<Vec2<f32>>,
 
     pub red: f32,
     pub green: f32,
@@ -18,72 +28,47 @@ pub struct TestScene {
 }
 
 impl TestScene {
-    pub fn draw_triangle(
+    pub fn plot_function(
         &self,
         renderer: &Renderer,
-        red: f32,
-        green: f32,
-        blue: f32,
+        mode: PlotMode,
+        func: &dyn Fn(f32, f32) -> f32,
     ) -> Result<(), JsValue> {
-        let ctx = renderer.get_context();
-        let program = renderer.get_program();
+        let mut vertices = Vec::new();
 
-        let vertices: [f32; 9] = [
-            -0.7, -0.7, 1.0, // Vertex 1
-            0.7, -0.7, 1.0, // Vertex 2
-            0.0, 0.7, 1.0, // Vertex 3
-        ];
-        let color: [f32; 3] = [red, green, blue];
+        for triangle in self.mesh.iter() {
+            let Triangle(v0, v1, v2) = triangle;
 
-        let color_location = ctx
-            .get_uniform_location(program, "uColor")
-            .ok_or("Could not find uColor uniform")?;
-        ctx.uniform3fv_with_f32_array(Some(&color_location), &color);
+            let v0_z = func(v0.x, v0.y);
+            let v1_z = func(v1.x, v1.y);
+            let v2_z = func(v2.x, v2.y);
 
-        let position_attribute_location = ctx.get_attrib_location(program, "position");
-
-        let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
-        ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));
-
-        // Note that `Float32Array::view` is somewhat dangerous (hence the
-        // `unsafe`!). This is creating a raw view into our module's
-        // `WebAssembly.Memory` buffer, but if we allocate more pages for ourself
-        // (aka do a memory allocation in Rust) it'll cause the buffer to change,
-        // causing the `Float32Array` to be invalid.
-        //
-        // As a result, after `Float32Array::view` we have to be very careful not to
-        // do any memory allocations before it's dropped.
-        unsafe {
-            let positions_array_buf_view = js_sys::Float32Array::view(&vertices);
-
-            ctx.buffer_data_with_array_buffer_view(
-                WebGl2RenderingContext::ARRAY_BUFFER,
-                &positions_array_buf_view,
-                WebGl2RenderingContext::STATIC_DRAW,
-            );
+            match mode {
+                PlotMode::Faces => vertices.extend_from_slice(&[
+                    v0.x, v0_z, v0.y, // Vertex 1
+                    v1.x, v1_z, v1.y, // Vertex 2
+                    v2.x, v2_z, v2.y, // Vertex 3
+                ]),
+                PlotMode::Wires => vertices.extend_from_slice(&[
+                    v0.x, v0_z, v0.y, // Vertex 1
+                    v1.x, v1_z, v1.y, // Vertex 2
+                    v1.x, v1_z, v1.y, // Vertex 2
+                    v2.x, v2_z, v2.y, // Vertex 3
+                    v2.x, v2_z, v2.y, // Vertex 3
+                    v0.x, v0_z, v0.y, // Vertex 1
+                ]),
+            };
         }
 
-        let vao = ctx
-            .create_vertex_array()
-            .ok_or("Could not create vertex array object")?;
-        ctx.bind_vertex_array(Some(&vao));
-
-        ctx.vertex_attrib_pointer_with_i32(
-            position_attribute_location as u32,
+        renderer.set_fragment_shader_color(self.red, self.green, self.blue)?;
+        renderer.draw_buffered_primitives(
+            &vertices,
             3,
-            WebGl2RenderingContext::FLOAT,
-            false,
-            0,
-            0,
-        );
-        ctx.enable_vertex_attrib_array(position_attribute_location as u32);
-
-        ctx.bind_vertex_array(Some(&vao));
-
-        let vert_count = (vertices.len() / 3) as i32;
-        ctx.draw_arrays(WebGl2RenderingContext::TRIANGLES, 0, vert_count);
-
-        Ok(())
+            match mode {
+                PlotMode::Faces => WebGl2RenderingContext::TRIANGLES,
+                PlotMode::Wires => WebGl2RenderingContext::LINES,
+            },
+        )
     }
 
     pub fn draw_coordinate_system(
@@ -93,54 +78,35 @@ impl TestScene {
         ybounds: (f32, f32),
         zbounds: (f32, f32),
     ) -> Result<(), JsValue> {
-        let ctx = renderer.get_context();
-        let program = renderer.get_program();
-        let vertices: [f32; 18] = [
-            xbounds.0, 0.0, 0.0, // X-axis start
-            xbounds.1, 0.0, 0.0, // X-axis end
-            0.0, ybounds.0, 0.0, // Y-axis start
-            0.0, ybounds.1, 0.0, // Y-axis end
-            0.0, 0.0, zbounds.0, // Z-axis start
-            0.0, 0.0, zbounds.1, // Z-axis end
+        let vertices = vec![
+            xbounds.0, zbounds.0, ybounds.0, //
+            xbounds.1, zbounds.0, ybounds.0, //
+            xbounds.0, zbounds.0, ybounds.0, //
+            xbounds.0, zbounds.1, ybounds.0, //
+            xbounds.0, zbounds.0, ybounds.0, //
+            xbounds.0, zbounds.0, ybounds.1, //
+            xbounds.1, zbounds.1, ybounds.1, //
+            xbounds.0, zbounds.1, ybounds.1, //
+            xbounds.1, zbounds.1, ybounds.1, //
+            xbounds.1, zbounds.0, ybounds.1, //
+            xbounds.1, zbounds.1, ybounds.1, //
+            xbounds.1, zbounds.1, ybounds.0, //
+            xbounds.1, zbounds.1, ybounds.0, //
+            xbounds.0, zbounds.1, ybounds.0, //
+            xbounds.1, zbounds.1, ybounds.0, //
+            xbounds.1, zbounds.0, ybounds.0, //
+            xbounds.0, zbounds.0, ybounds.1, //
+            xbounds.1, zbounds.0, ybounds.1, //
+            xbounds.0, zbounds.0, ybounds.1, //
+            xbounds.0, zbounds.1, ybounds.1, //
+            xbounds.0, zbounds.1, ybounds.1, //
+            xbounds.0, zbounds.1, ybounds.0, //
+            xbounds.1, zbounds.0, ybounds.1, //
+            xbounds.1, zbounds.0, ybounds.0, //
         ];
-        let color: [f32; 3] = [0.0, 0.0, 0.0]; // Red color for X-axis
-        let color_location = ctx
-            .get_uniform_location(program, "uColor")
-            .ok_or("Could not find uColor uniform")?;
-        ctx.uniform3fv_with_f32_array(Some(&color_location), &color);
-        let position_attribute_location = ctx.get_attrib_location(program, "position");
-        let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
-        ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));
-        // Note that `Float32Array::view` is somewhat dangerous (hence the
-        // `unsafe`!). This is creating a raw view into our module's
-        // `WebAssembly.Memory` buffer, but if we allocate more pages for ourself
-        // (aka do a memory allocation in Rust) it'll cause the buffer to change,
-        // causing the `Float32Array` to be invalid.
-        unsafe {
-            let positions_array_buf_view = js_sys::Float32Array::view(&vertices);
-            ctx.buffer_data_with_array_buffer_view(
-                WebGl2RenderingContext::ARRAY_BUFFER,
-                &positions_array_buf_view,
-                WebGl2RenderingContext::STATIC_DRAW,
-            );
-        }
-        let vao = ctx
-            .create_vertex_array()
-            .ok_or("Could not create vertex array object")?;
-        ctx.bind_vertex_array(Some(&vao));
-        ctx.vertex_attrib_pointer_with_i32(
-            position_attribute_location as u32,
-            3,
-            WebGl2RenderingContext::FLOAT,
-            false,
-            0,
-            0,
-        );
-        ctx.enable_vertex_attrib_array(position_attribute_location as u32);
-        ctx.bind_vertex_array(Some(&vao));
-        let vert_count = (vertices.len() / 3) as i32;
-        ctx.draw_arrays(WebGl2RenderingContext::LINES, 0, vert_count);
-        Ok(())
+
+        renderer.set_fragment_shader_color(0.0, 0.0, 0.0)?;
+        renderer.draw_buffered_primitives(&vertices, 3, WebGl2RenderingContext::LINES)
     }
 }
 
@@ -149,19 +115,12 @@ impl DrawScene for TestScene {
         renderer.clear(1.0, 1.0, 1.0);
         renderer.sync_camera(&self.camera)?;
 
-        self.draw_coordinate_system(
-            renderer,
-            (-1.0, 1.0),
-            (-1.0, 1.0),
-            (-1.0, 1.0),
-        )?;
+        self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
 
-        self.draw_triangle(
-            renderer,
-            self.red / 255.0,
-            self.green / 255.0,
-            self.blue / 255.0,
-        )?;
+        self.plot_function(renderer, PlotMode::Wires, &|_, _| 0.0)?;
+        self.plot_function(renderer, PlotMode::Faces, &|x, y| {
+            (x * y).sin() * (x + y).cos() + 0.4
+        })?;
 
         Ok(())
     }
@@ -182,7 +141,7 @@ pub fn init() -> Result<Renderer, JsValue> {
 pub fn init_scene() -> TestScene {
     let camera = LookAtTargetCamera::new(
         Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, -5.0),
+        Vec3::new(0.0, 2.2, -3.0),
         0.1,
         100.0,
         45.0,
@@ -194,8 +153,11 @@ pub fn init_scene() -> TestScene {
     let green = 0.0;
     let blue = 0.0;
 
+    let mesh = TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 10, 10);
+
     TestScene {
         camera,
+        mesh,
         red,
         green,
         blue,

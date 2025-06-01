@@ -2,9 +2,16 @@ use std::ops;
 
 use num_traits::Float;
 
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vec2<T> {
-    x: T,
-    y: T,
+    pub x: T,
+    pub y: T,
+}
+
+impl<T: Float> Vec2<T> {
+    pub fn new(x: T, y: T) -> Self {
+        Vec2 { x, y }
+    }
 }
 
 pub struct Mat2<T> {

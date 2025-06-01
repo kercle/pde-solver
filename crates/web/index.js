@@ -7,9 +7,9 @@ import('./pkg').then(wasm => {
   wasm.draw_scene(renderer, scene);
 
   document.getElementById('change-color').addEventListener('click', () => {
-    scene.red = document.getElementById('red').value;
-    scene.green = document.getElementById('green').value;
-    scene.blue = document.getElementById('blue').value;
+    scene.red = document.getElementById('red').value / 255.0;
+    scene.green = document.getElementById('green').value / 255.0;
+    scene.blue = document.getElementById('blue').value / 255.0;
 
     wasm.draw_scene(renderer, scene);
   });
