@@ -22,6 +22,7 @@ impl<T: Clone> Iterator for MeshIterator<'_, T> {
 pub struct TriangleMesh<T> {
     vertices: Vec<T>,
     triangles: Vec<(usize, usize, usize)>,
+    boundary: Vec<usize>,
 }
 
 impl<T: Clone> TriangleMesh<T> {
@@ -52,7 +53,11 @@ impl<T: Clone> TriangleMesh<T> {
 }
 
 impl<T: Float> TriangleMesh<Vec2<T>> {
-    pub fn from_matlab_data(vertices_raw: &[[T; 2]], triangles_raw: &[[usize; 4]]) -> Self {
+    pub fn from_matlab_data(
+        vertices_raw: &[[T; 2]],
+        triangles_raw: &[[usize; 4]],
+        boundary_raw: &[(usize, usize, f32, f32, usize, usize, usize)],
+    ) -> Self {
         let mut vertices = Vec::new();
         for vertex in vertices_raw {
             vertices.push(Vec2::new(vertex[0], vertex[1]));
@@ -67,9 +72,15 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
             triangles.push((a, b, c));
         }
 
+        let mut boundary = Vec::new();
+        for (boundary_index, _, _, _, _, _, _) in boundary_raw.iter() {
+            boundary.push(boundary_index - 1); // Convert 1-based to 0-based
+        }
+
         Self {
             vertices,
             triangles,
+            boundary,
         }
     }
 
@@ -86,6 +97,11 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
 
         let mut vertices = Vec::with_capacity(num_vertices_width * num_vertices_height);
 
+        let mut boundary_bottom = Vec::with_capacity(num_vertices_width);
+        let mut boundary_top = Vec::with_capacity(num_vertices_width);
+        let mut boundary_left = Vec::with_capacity(num_vertices_height);
+        let mut boundary_right = Vec::with_capacity(num_vertices_height);
+
         let width = (xbound.1 - xbound.0).abs();
         let height = (ybound.1 - ybound.0).abs();
 
@@ -97,10 +113,22 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
 
         for y in 0..num_vertices_width {
             for x in 0..num_vertices_height {
+                let current_vertex_index = vertices.len();
+
                 vertices.push(Vec2::new(
                     T::from(x).unwrap() * spacing_x + x_start,
                     T::from(y).unwrap() * spacing_y + y_start,
                 ));
+
+                if y == 0 {
+                    boundary_bottom.push(current_vertex_index); // Bottom edge
+                } else if y == num_vertices_height - 1 {
+                    boundary_top.insert(0, current_vertex_index); // Top edge
+                } else if x == num_vertices_width - 1 {
+                    boundary_left.push(current_vertex_index); // Left edge
+                } else if x == 0 {
+                    boundary_right.insert(0, current_vertex_index); // Right edge
+                }
             }
         }
 
@@ -115,9 +143,19 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
             }
         }
 
+        let mut boundary = Vec::with_capacity(
+            boundary_bottom.len() + boundary_top.len() + boundary_left.len() + boundary_right.len(),
+        );
+
+        boundary.extend_from_slice(&boundary_bottom);
+        boundary.extend_from_slice(&boundary_right);
+        boundary.extend_from_slice(&boundary_top);
+        boundary.extend_from_slice(&boundary_left);
+
         TriangleMesh {
             vertices,
             triangles,
+            boundary,
         }
     }
 }

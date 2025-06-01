@@ -4,7 +4,7 @@ mod d2 {
 
     use math::{
         linalg::{Mat2, Vec2},
-        mesh::Triangle,
+        mesh::{Triangle, TriangleMesh},
     };
     use num_traits::Float;
 
@@ -19,6 +19,30 @@ mod d2 {
         let shift_vector = Vec2::new(p0.x, p0.y);
 
         (transform_matrix, shift_vector)
+    }
+
+    struct PoissonProblem<T: Float> {
+        mesh: TriangleMesh<Vec2<T>>,
+        source_function: Box<dyn Fn(Vec2<T>) -> T>,
+        boundary_function: Box<dyn Fn(Vec2<T>) -> T>,
+    }
+
+    impl PoissonProblem<f64> {
+        pub fn new(
+            mesh: TriangleMesh<Vec2<f64>>,
+            source_function: Box<dyn Fn(Vec2<f64>) -> f64>,
+            boundary_function: Box<dyn Fn(Vec2<f64>) -> f64>,
+        ) -> Self {
+            PoissonProblem {
+                mesh,
+                source_function,
+                boundary_function,
+            }
+        }
+
+        pub fn solve(&self) {
+            // Implementation of the solver would go here
+        }
     }
 
     #[cfg(test)]
