@@ -1,6 +1,8 @@
 use num_traits::Float;
 use std::ops;
 
+use crate::linalg::VecN;
+
 pub struct MatCoo<T: Float> {
     rows: usize,
     cols: usize,
@@ -58,6 +60,31 @@ impl<T: Float> ops::IndexMut<(usize, usize)> for MatCoo<T> {
             self.entries.insert(index, (row, col, self.zero));
             &mut self.entries[index].2
         }
+    }
+}
+
+impl<T: Float> ops::Mul<T> for MatCoo<T> {
+    type Output = Self;
+
+    fn mul(mut self, scalar: T) -> Self {
+        for (_, _, value) in &mut self.entries {
+            *value = *value * scalar;
+        }
+        self
+    }
+}
+
+impl<T: Float> ops::Mul<VecN<T>> for MatCoo<T> {
+    type Output = VecN<T>;
+
+    fn mul(self, vec: VecN<T>) -> VecN<T> {
+        assert_eq!(self.cols, vec.dim(), "Matrix and vector dimensions do not match");
+
+        let mut result = VecN::zeros(self.rows);
+        for (row, col, value) in self.entries {
+            result[row] = result[row] + value * vec.data[col];
+        }
+        result
     }
 }
 
