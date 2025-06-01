@@ -42,6 +42,10 @@ impl<T: Float> VecN<T> {
 
         result
     }
+
+    pub fn norm2(&self) -> T {
+        self.dot(self).sqrt()
+    }
 }
 
 impl<T: Float> ops::Index<usize> for VecN<T> {

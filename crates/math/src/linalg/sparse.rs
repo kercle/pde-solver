@@ -3,6 +3,7 @@ use std::ops;
 
 use crate::linalg::VecN;
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct MatCoo<T: Float> {
     rows: usize,
     cols: usize,
