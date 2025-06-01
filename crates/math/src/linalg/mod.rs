@@ -4,6 +4,7 @@ mod d4;
 mod dn;
 
 pub mod sparse;
+pub mod solvers;
 
 pub use d2::*;
 pub use d3::*;

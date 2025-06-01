@@ -20,6 +20,29 @@ impl<T: Float> MatCoo<T> {
         }
     }
 
+    pub fn from_dense_slice(slice: &[Vec<T>]) -> Self {
+        let rows = slice.len();
+        let cols = if rows > 0 { slice[0].len() } else { 0 };
+        let mut entries = Vec::new();
+
+        for (r, row) in slice.iter().enumerate() {
+            for (c, &value) in row.iter().enumerate() {
+                if value != T::zero() {
+                    entries.push((r, c, value));
+                }
+            }
+        }
+
+        entries.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+
+        MatCoo {
+            rows,
+            cols,
+            entries,
+            zero: T::zero(),
+        }
+    }
+
     fn index_of(&self, row: usize, col: usize) -> Result<usize, usize> {
         self.entries.binary_search_by(|&(r, c, _)| {
             if r < row || (r == row && c < col) {
@@ -30,6 +53,14 @@ impl<T: Float> MatCoo<T> {
                 std::cmp::Ordering::Equal
             }
         })
+    }
+
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
+    pub fn cols(&self) -> usize {
+        self.cols
     }
 }
 
@@ -63,28 +94,29 @@ impl<T: Float> ops::IndexMut<(usize, usize)> for MatCoo<T> {
     }
 }
 
-impl<T: Float> ops::Mul<T> for MatCoo<T> {
-    type Output = Self;
+impl<T: Float> ops::Mul<&VecN<T>> for &MatCoo<T> {
+    type Output = VecN<T>;
 
-    fn mul(mut self, scalar: T) -> Self {
-        for (_, _, value) in &mut self.entries {
-            *value = *value * scalar;
+    fn mul(self, vec: &VecN<T>) -> VecN<T> {
+        assert_eq!(
+            self.cols,
+            vec.dim(),
+            "Matrix and vector dimensions do not match"
+        );
+
+        let mut result = VecN::zeros(self.rows);
+        for (row, col, value) in self.entries.iter() {
+            result[*row] = result[*row] + *value * vec.data[*col];
         }
-        self
+        result
     }
 }
 
-impl<T: Float> ops::Mul<VecN<T>> for MatCoo<T> {
+impl<T: Float> ops::Mul<VecN<T>> for &MatCoo<T> {
     type Output = VecN<T>;
 
     fn mul(self, vec: VecN<T>) -> VecN<T> {
-        assert_eq!(self.cols, vec.dim(), "Matrix and vector dimensions do not match");
-
-        let mut result = VecN::zeros(self.rows);
-        for (row, col, value) in self.entries {
-            result[row] = result[row] + value * vec.data[col];
-        }
-        result
+        self * &vec
     }
 }
 

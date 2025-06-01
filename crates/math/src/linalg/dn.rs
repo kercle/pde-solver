@@ -7,7 +7,7 @@ pub struct VecN<T> {
     pub data: Vec<T>,
 }
 
-impl <T: Float> VecN<T> {
+impl<T: Float> VecN<T> {
     pub fn zeros(size: usize) -> Self {
         VecN {
             data: vec![T::zero(); size],
@@ -27,6 +27,21 @@ impl <T: Float> VecN<T> {
     pub fn as_slice(&self) -> &[T] {
         &self.data
     }
+
+    pub fn dot(&self, other: &VecN<T>) -> T {
+        assert_eq!(
+            self.dim(),
+            other.dim(),
+            "Vectors must have the same dimension"
+        );
+
+        let mut result = T::zero();
+        for (i, j) in self.data.iter().zip(other.data.iter()) {
+            result = result + (*i * *j);
+        }
+
+        result
+    }
 }
 
 impl<T: Float> ops::Index<usize> for VecN<T> {
@@ -42,5 +57,72 @@ impl<T: Float> ops::IndexMut<usize> for VecN<T> {
     fn index_mut<'a>(&'a mut self, index: usize) -> &'a mut T {
         assert!(index < self.dim(), "Index out of bounds");
         &mut self.data[index]
+    }
+}
+
+impl<T: Float> ops::Add<&VecN<T>> for &VecN<T> {
+    type Output = VecN<T>;
+
+    fn add(self, other: &VecN<T>) -> VecN<T> {
+        assert_eq!(
+            self.dim(),
+            other.dim(),
+            "Vectors must have the same dimension"
+        );
+
+        let mut result = Vec::with_capacity(self.dim());
+        for (i, j) in self.data.iter().zip(other.data.iter()) {
+            result.push(*i + *j);
+        }
+
+        VecN::from_slice(&result)
+    }
+}
+
+impl<T: Float> ops::Add<VecN<T>> for &VecN<T> {
+    type Output = VecN<T>;
+
+    fn add(self, other: VecN<T>) -> VecN<T> {
+        self + &other
+    }
+}
+
+impl<T: Float> ops::Sub<&VecN<T>> for &VecN<T> {
+    type Output = VecN<T>;
+
+    fn sub(self, other: &VecN<T>) -> VecN<T> {
+        assert_eq!(
+            self.dim(),
+            other.dim(),
+            "Vectors must have the same dimension"
+        );
+
+        let mut result = Vec::with_capacity(self.dim());
+        for (i, j) in self.data.iter().zip(other.data.iter()) {
+            result.push(*i - *j);
+        }
+
+        VecN::from_slice(&result)
+    }
+}
+
+impl<T: Float> ops::Sub<VecN<T>> for &VecN<T> {
+    type Output = VecN<T>;
+
+    fn sub(self, other: VecN<T>) -> VecN<T> {
+        self - &other
+    }
+}
+
+impl<T: Float> ops::Mul<T> for &VecN<T> {
+    type Output = VecN<T>;
+
+    fn mul(self, scalar: T) -> VecN<T> {
+        let mut result = Vec::with_capacity(self.dim());
+        for i in self.data.iter() {
+            result.push(*i * scalar);
+        }
+
+        VecN::from_slice(&result)
     }
 }
