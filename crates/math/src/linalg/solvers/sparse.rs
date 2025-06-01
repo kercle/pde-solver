@@ -2,38 +2,19 @@ use num_traits::Float;
 
 use crate::linalg::{VecN, sparse::MatCoo};
 
-fn jacobi_preconditioner<T: Float>(a: &MatCoo<T>, r: &VecN<T>) -> VecN<T> {
-    let diag = a.diag();
-    let mut z = VecN::zeros(r.dim());
-
-    assert_eq!(
-        diag.dim(),
-        r.dim(),
-        "Dimension mismatch in Jacobi preconditioner"
-    );
-
-    for i in 0..r.dim() {
-        if diag[i] != T::zero() {
-            z[i] = r[i] / diag[i];
-        } else {
-            z[i] = r[i];
-        }
-    }
-
-    z
-}
-
 pub fn solve_cg<T: Float + std::fmt::Debug>(
     a: MatCoo<T>,
     b: VecN<T>,
     tol: T,
     max_iter: usize,
+    preconditioner: Option<&dyn Fn(&MatCoo<T>, &VecN<T>) -> VecN<T>>,
 ) -> VecN<T> {
     let mut x = VecN::zeros(a.cols());
     let mut r = b.clone();
-    let mut p = r.clone();
+    let mut z = preconditioner.map_or(r.clone(), |f| f(&a, &r));
+    let mut p = z.clone();
 
-    let mut rsold = r.dot(&r);
+    let mut rsold = r.dot(&z);
 
     for _ in 0..max_iter {
         let ap = &a * &p;
@@ -48,9 +29,10 @@ pub fn solve_cg<T: Float + std::fmt::Debug>(
             break;
         }
 
+        z = preconditioner.map_or(r.clone(), |f| f(&a, &r));
+        let rsnew = r.dot(&z);
         let beta = rsnew / rsold;
-        p = &r + &p * beta;
-
+        p = &z + &p * beta;
         rsold = rsnew;
     }
 
@@ -112,7 +94,7 @@ pub fn solve_cgs<T: Float + std::fmt::Debug>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::linalg::{VecN, sparse::MatCoo};
+    use crate::linalg::{VecN, solvers::preconditioners, sparse::MatCoo};
 
     #[test]
     fn test_solve_cgs_3x3_symmtric() {
@@ -130,7 +112,7 @@ mod tests {
         let expected = VecN::from_slice(&[8.0, -3.0, 3.0]);
         assert!((&x - &expected).norm2() < tol);
 
-        let x = solve_cg(a, b, tol, max_iter);
+        let x = solve_cg(a, b, tol, max_iter, Some(&preconditioners::jacobi));
         assert!((&x - &expected).norm2() < tol);
     }
 
