@@ -63,6 +63,17 @@ impl<T: Float> MatCoo<T> {
     pub fn cols(&self) -> usize {
         self.cols
     }
+
+    pub fn diag(&self) -> VecN<T> {
+        let diag_size = self.rows.min(self.cols);
+        let mut diag = VecN::zeros(diag_size);
+        for (row, col, value) in &self.entries {
+            if *row == *col {
+                diag[*row] = *value;
+            }
+        }
+        diag
+    }
 }
 
 impl<T: Float> ops::Index<(usize, usize)> for MatCoo<T> {
