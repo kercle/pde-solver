@@ -8,13 +8,8 @@ use math::{
 };
 use wasm_bindgen::prelude::*;
 
-use renderer::{DrawScene, Renderer};
+use renderer::{DrawScene, Renderer, TriangleBuffer};
 use web_sys::WebGl2RenderingContext;
-
-pub enum PlotMode {
-    Faces,
-    Wires,
-}
 
 #[wasm_bindgen]
 pub struct TestScene {
@@ -31,7 +26,6 @@ impl TestScene {
     pub fn plot_function(
         &self,
         renderer: &Renderer,
-        mode: PlotMode,
         func: &dyn Fn(f32, f32) -> f32,
     ) -> Result<(), JsValue> {
         let mut vertices = Vec::new();
@@ -43,32 +37,26 @@ impl TestScene {
             let v1_z = func(v1.x, v1.y);
             let v2_z = func(v2.x, v2.y);
 
-            match mode {
-                PlotMode::Faces => vertices.extend_from_slice(&[
-                    v0.x, v0_z, v0.y, // Vertex 1
-                    v1.x, v1_z, v1.y, // Vertex 2
-                    v2.x, v2_z, v2.y, // Vertex 3
-                ]),
-                PlotMode::Wires => vertices.extend_from_slice(&[
-                    v0.x, v0_z, v0.y, // Vertex 1
-                    v1.x, v1_z, v1.y, // Vertex 2
-                    v1.x, v1_z, v1.y, // Vertex 2
-                    v2.x, v2_z, v2.y, // Vertex 3
-                    v2.x, v2_z, v2.y, // Vertex 3
-                    v0.x, v0_z, v0.y, // Vertex 1
-                ]),
-            };
+            vertices.extend_from_slice(&[
+                Vec3::new(v0.x, v0_z, v0.y), // Vertex 1
+                Vec3::new(v1.x, v1_z, v1.y), // Vertex 2
+                Vec3::new(v2.x, v2_z, v2.y), // Vertex 3
+            ]);
         }
 
         renderer.set_fragment_shader_color(self.red, self.green, self.blue)?;
-        renderer.draw_buffered_primitives(
-            &vertices,
-            3,
-            match mode {
-                PlotMode::Faces => WebGl2RenderingContext::TRIANGLES,
-                PlotMode::Wires => WebGl2RenderingContext::LINES,
-            },
-        )
+
+        TriangleBuffer::from_slice(&vertices)
+            .with_wireframe()
+            .draw(renderer)
+        // renderer.draw_buffered_primitives(
+        //     &vertices,
+        //     3,
+        //     match mode {
+        //         PlotMode::Faces => WebGl2RenderingContext::TRIANGLES,
+        //         PlotMode::Wires => WebGl2RenderingContext::LINES,
+        //     },
+        // )
     }
 
     pub fn draw_coordinate_system(
@@ -115,12 +103,10 @@ impl DrawScene for TestScene {
         renderer.clear(1.0, 1.0, 1.0);
         renderer.sync_camera(&self.camera)?;
 
-        self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
+        self.plot_function(renderer, &|_, _| 0.0)?;
+        self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
 
-        self.plot_function(renderer, PlotMode::Wires, &|_, _| 0.0)?;
-        self.plot_function(renderer, PlotMode::Faces, &|x, y| {
-            (x * y).sin() * (x + y).cos() + 0.4
-        })?;
+        self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
 
         Ok(())
     }

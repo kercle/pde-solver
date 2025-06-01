@@ -25,7 +25,7 @@ pub struct TriangleMesh<T> {
 }
 
 impl<T: Clone> TriangleMesh<T> {
-    pub fn count(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.triangles.len()
     }
 

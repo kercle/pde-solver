@@ -1,9 +1,129 @@
 use crate::camera::Camera;
+use math::linalg::Vec3;
 use wasm_bindgen::prelude::*;
 use web_sys::{WebGl2RenderingContext, WebGlProgram, WebGlShader, js_sys};
 
 pub trait DrawScene {
     fn draw(&self, renderer: &Renderer) -> Result<(), JsValue>;
+}
+
+pub struct TriangleBuffer {
+    vertices: Vec<Vec3<f32>>,
+    draw_wireframe: bool,
+}
+
+impl TriangleBuffer {
+    pub fn from_slice(vertices: &[Vec3<f32>]) -> Self {
+        Self {
+            vertices: vertices.to_vec(),
+            draw_wireframe: false,
+        }
+    }
+
+    pub fn with_wireframe(mut self) -> Self {
+        self.draw_wireframe = true;
+        self
+    }
+
+    pub fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
+        let ctx = &renderer.context;
+        let program = &renderer.program;
+
+        let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
+        ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));
+
+        let mut buffer_size = self.vertices.len() * 3;
+
+        if self.draw_wireframe {
+            buffer_size *= 2;
+        }
+
+        let mut buffer = Vec::with_capacity(buffer_size);
+        for (idx, vertex) in self.vertices.iter().enumerate() {
+            buffer.push(vertex.x);
+            buffer.push(vertex.y);
+            buffer.push(vertex.z);
+
+            if self.draw_wireframe {
+                // Add barycentric coordinates (1, 0, 0) for the first vertex,
+                // (0, 1, 0) for the second vertex, and (0, 0, 1) for the third vertex.
+                match idx % 3 {
+                    0 => {
+                        buffer.push(1.0);
+                        buffer.push(0.0);
+                        buffer.push(0.0);
+                    }
+                    1 => {
+                        buffer.push(0.0);
+                        buffer.push(1.0);
+                        buffer.push(0.0);
+                    }
+                    _ => {
+                        buffer.push(0.0);
+                        buffer.push(0.0);
+                        buffer.push(1.0);
+                    }
+                }
+            }
+        }
+
+        // Note that `Float32Array::view` is somewhat dangerous (hence the
+        // `unsafe`!). This is creating a raw view into our module's
+        // `WebAssembly.Memory` buffer, but if we allocate more pages for ourself
+        // (aka do a memory allocation in Rust) it'll cause the buffer to change,
+        // causing the `Float32Array` to be invalid.
+
+        unsafe {
+            let positions_array_buf_view = js_sys::Float32Array::view(&buffer);
+            ctx.buffer_data_with_array_buffer_view(
+                WebGl2RenderingContext::ARRAY_BUFFER,
+                &positions_array_buf_view,
+                WebGl2RenderingContext::STATIC_DRAW,
+            );
+        }
+        let vao = ctx
+            .create_vertex_array()
+            .ok_or("Could not create vertex array object")?;
+        ctx.bind_vertex_array(Some(&vao));
+
+        let stride = if self.draw_wireframe {
+            6 * std::mem::size_of::<f32>() as i32
+        } else {
+            3 * std::mem::size_of::<f32>() as i32
+        };
+
+        let position_attribute_location = ctx.get_attrib_location(&program, "position");
+        ctx.vertex_attrib_pointer_with_i32(
+            position_attribute_location as u32,
+            3,
+            WebGl2RenderingContext::FLOAT,
+            false,
+            stride,
+            0,
+        );
+        ctx.enable_vertex_attrib_array(position_attribute_location as u32);
+
+        if self.draw_wireframe {
+            let barycentric_attribute_location = ctx.get_attrib_location(&program, "barycentric");
+            ctx.vertex_attrib_pointer_with_i32(
+                barycentric_attribute_location as u32,
+                3,
+                WebGl2RenderingContext::FLOAT,
+                false,
+                stride,
+                3 * std::mem::size_of::<f32>() as i32,
+            );
+            ctx.enable_vertex_attrib_array(barycentric_attribute_location as u32);
+        }
+
+        ctx.draw_arrays(
+            WebGl2RenderingContext::TRIANGLES,
+            0,
+            self.vertices.len() as i32,
+        );
+
+        Ok(())
+    }
 }
 
 #[wasm_bindgen]
@@ -34,6 +154,11 @@ impl Renderer {
         context.use_program(Some(&program));
 
         context.enable(WebGl2RenderingContext::DEPTH_TEST);
+        context.enable(WebGl2RenderingContext::BLEND);
+        context.blend_func(
+            WebGl2RenderingContext::SRC_ALPHA,
+            WebGl2RenderingContext::ONE_MINUS_SRC_ALPHA,
+        );
 
         let ret = Self { context, program };
 
@@ -104,8 +229,6 @@ impl Renderer {
     ) -> Result<(), JsValue> {
         let ctx = &self.context;
 
-        let position_attribute_location =
-            self.context.get_attrib_location(&self.program, "position");
         let buffer = self
             .context
             .create_buffer()
@@ -130,6 +253,9 @@ impl Renderer {
             .create_vertex_array()
             .ok_or("Could not create vertex array object")?;
         ctx.bind_vertex_array(Some(&vao));
+
+        let position_attribute_location =
+            self.context.get_attrib_location(&self.program, "position");
         ctx.vertex_attrib_pointer_with_i32(
             position_attribute_location as u32,
             3,
@@ -139,7 +265,12 @@ impl Renderer {
             0,
         );
         ctx.enable_vertex_attrib_array(position_attribute_location as u32);
-        ctx.bind_vertex_array(Some(&vao));
+
+        if mode == WebGl2RenderingContext::TRIANGLES {
+            // How do i add 1,0,0,0,1,0,0,0,1 to each triangle into the
+            // in vec3 barycentric; variable in glsl???
+        }
+
         let vert_count = (vertices.len() / components_per_vertex) as i32;
         ctx.draw_arrays(mode, 0, vert_count);
 
