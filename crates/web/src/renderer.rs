@@ -40,30 +40,14 @@ impl TriangleBuffer {
 
         let mut buffer = Vec::with_capacity(buffer_size);
         for (idx, vertex) in self.vertices.iter().enumerate() {
-            buffer.push(vertex.x);
-            buffer.push(vertex.y);
-            buffer.push(vertex.z);
+            buffer.extend_from_slice(&[vertex.x, vertex.y, vertex.z]);
 
             if self.draw_wireframe {
-                // Add barycentric coordinates (1, 0, 0) for the first vertex,
-                // (0, 1, 0) for the second vertex, and (0, 0, 1) for the third vertex.
                 match idx % 3 {
-                    0 => {
-                        buffer.push(1.0);
-                        buffer.push(0.0);
-                        buffer.push(0.0);
-                    }
-                    1 => {
-                        buffer.push(0.0);
-                        buffer.push(1.0);
-                        buffer.push(0.0);
-                    }
-                    _ => {
-                        buffer.push(0.0);
-                        buffer.push(0.0);
-                        buffer.push(1.0);
-                    }
-                }
+                    0 => buffer.extend_from_slice(&[1.0, 0.0, 0.0]),
+                    1 => buffer.extend_from_slice(&[0.0, 1.0, 0.0]),
+                    _ => buffer.extend_from_slice(&[0.0, 0.0, 1.0]),
+                };
             }
         }
 
