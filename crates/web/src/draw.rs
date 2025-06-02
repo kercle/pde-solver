@@ -1,11 +1,11 @@
 use math::linalg::Vec3;
 use wasm_bindgen::JsValue;
-use web_sys::{WebGl2RenderingContext, js_sys};
+use web_sys::{js_sys, WebGl2RenderingContext, WebGlProgram};
 
 use crate::renderer::Renderer;
 
-pub trait DrawScene {
-    fn draw(&self, renderer: &Renderer) -> Result<(), JsValue>;
+pub trait DrawableObject {
+    fn draw(&self, renderer: &Renderer, program: &WebGlProgram) -> Result<(), JsValue>;
 }
 
 pub struct TriangleBuffer {
@@ -27,10 +27,9 @@ impl TriangleBuffer {
     }
 }
 
-impl DrawScene for TriangleBuffer {
-    fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
+impl DrawableObject for TriangleBuffer {
+    fn draw(&self, renderer: &Renderer, program: &WebGlProgram) -> Result<(), JsValue> {
         let ctx = renderer.get_context();
-        let program = renderer.use_program("shader")?;
 
         let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
         ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));
@@ -123,10 +122,9 @@ impl LineBuffer {
         }
     }
 }
-impl DrawScene for LineBuffer {
-    fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
+impl DrawableObject for LineBuffer {
+    fn draw(&self, renderer: &Renderer, program: &WebGlProgram) -> Result<(), JsValue> {
         let ctx = renderer.get_context();
-        let program = renderer.use_program("shader")?;
 
         let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
         ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));
@@ -165,6 +163,12 @@ impl DrawScene for LineBuffer {
             0,
         );
         ctx.enable_vertex_attrib_array(position_attribute_location as u32);
+
+        let uniform_color_location = ctx.get_uniform_location(program, "color");
+        ctx.uniform4fv_with_f32_array(
+            uniform_color_location.as_ref(),
+            &[0.0, 0.0, 0.0, 1.0],
+        );
 
         ctx.draw_arrays(WebGl2RenderingContext::LINES, 0, self.vertices.len() as i32);
 

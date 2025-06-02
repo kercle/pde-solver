@@ -5,7 +5,7 @@ mod renderer;
 use std::f64::consts;
 
 use camera::LookAtTargetCamera;
-use draw::{DrawScene, LineBuffer, TriangleBuffer};
+use draw::{LineBuffer, TriangleBuffer};
 use math::{
     linalg::{Vec2, Vec3},
     mesh::{Triangle, TriangleMesh},
@@ -49,7 +49,11 @@ impl TestScene {
             ]);
         }
 
-        renderer.draw_scene(&TriangleBuffer::from_slice(&vertices).with_wireframe())
+        renderer.draw_obj(
+            &TriangleBuffer::from_slice(&vertices).with_wireframe(),
+            &self.camera,
+            "plot3d",
+        )
     }
 
     pub fn plot_values(&self, renderer: &Renderer, values: &[f64]) -> Result<(), JsValue> {
@@ -69,7 +73,11 @@ impl TestScene {
             ]);
         }
 
-        renderer.draw_scene(&TriangleBuffer::from_slice(&vertices).with_wireframe())
+        renderer.draw_obj(
+            &TriangleBuffer::from_slice(&vertices).with_wireframe(),
+            &self.camera,
+            "plot3d",
+        )
     }
 
     pub fn draw_coordinate_system(
@@ -106,14 +114,11 @@ impl TestScene {
             Vec3::new(xbounds.1, zbounds.0, ybounds.0), //
         ];
 
-        renderer.draw_scene(&LineBuffer::from_slice(&vertices))
+        renderer.draw_obj(&LineBuffer::from_slice(&vertices), &self.camera, "shader")
     }
-}
 
-impl DrawScene for TestScene {
     fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
         renderer.clear(1.0, 1.0, 1.0);
-        renderer.sync_camera(&self.camera, renderer.use_program("shader")?)?;
 
         // self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
         // self.plot_function(renderer, &|_x, _y| 0.0)?;
@@ -191,14 +196,15 @@ pub fn resize_viewport(
 ) -> Result<(), JsValue> {
     scene.camera.set_width(2.0 * width / height);
     scene.camera.set_height(2.0);
-    renderer.draw_scene(scene)?;
+
+    scene.draw(renderer)?;
 
     Ok(())
 }
 
 #[wasm_bindgen]
 pub fn draw_scene(renderer: &Renderer, scene: &TestScene) -> Result<(), JsValue> {
-    renderer.draw_scene(scene)?;
+    scene.draw(renderer)?;
     Ok(())
 }
 
@@ -220,7 +226,7 @@ pub fn zoom_canvas(
     }
 
     scene.camera.set_position(pos);
-    renderer.draw_scene(scene)?;
+    scene.draw(renderer)?;
 
     Ok(())
 }
@@ -233,7 +239,7 @@ pub fn rotate_camera(
     vertical_angle: f32,
 ) -> Result<(), JsValue> {
     scene.camera.rotate(horizontal_angle, vertical_angle);
-    renderer.draw_scene(scene)?;
+    scene.draw(renderer)?;
 
     Ok(())
 }
@@ -241,7 +247,7 @@ pub fn rotate_camera(
 #[wasm_bindgen]
 pub fn reset_view(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
     scene.camera.set_position(Vec3::new(0.0, 2.2, -3.0));
-    renderer.draw_scene(scene)?;
+    scene.draw(renderer)?;
 
     Ok(())
 }

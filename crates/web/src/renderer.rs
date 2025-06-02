@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{camera::Camera, draw::DrawScene};
+use crate::{camera::Camera, draw::DrawableObject};
 use wasm_bindgen::prelude::*;
 use web_sys::{WebGl2RenderingContext, WebGlProgram, WebGlShader};
 
@@ -33,6 +33,12 @@ impl Renderer {
             "shader",
             include_str!("shaders/shader.vert"),
             include_str!("shaders/shader.frag"),
+        )?;
+
+        ret.load_program(
+            "plot3d",
+            include_str!("shaders/plot3d.vert"),
+            include_str!("shaders/plot3d.frag"),
         )?;
 
         Ok(ret)
@@ -76,7 +82,11 @@ impl Renderer {
         &self.context
     }
 
-    pub fn sync_camera<T: Camera>(&self, camera: &T, program: &WebGlProgram) -> Result<(), JsValue> {
+    pub fn sync_camera<T: Camera>(
+        &self,
+        camera: &T,
+        program: &WebGlProgram,
+    ) -> Result<(), JsValue> {
         let model_view_matrix = self
             .context
             .get_uniform_location(program, "modelViewMatrix")
@@ -107,8 +117,15 @@ impl Renderer {
         );
     }
 
-    pub fn draw_scene<T: DrawScene>(&self, scene: &T) -> Result<(), JsValue> {
-        scene.draw(self)?;
+    pub fn draw_obj<T: DrawableObject, S: Camera>(
+        &self,
+        obj: &T,
+        camera: &S,
+        program_name: &str,
+    ) -> Result<(), JsValue> {
+        let program = self.use_program(program_name)?;
+        self.sync_camera(camera, program)?;
+        obj.draw(self, program)?;
         Ok(())
     }
 }
