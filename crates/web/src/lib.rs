@@ -1,9 +1,11 @@
 mod camera;
+mod draw;
 mod renderer;
 
 use std::f64::consts;
 
 use camera::LookAtTargetCamera;
+use draw::{DrawScene, LineBuffer, TriangleBuffer};
 use math::{
     linalg::{Vec2, Vec3},
     mesh::{Triangle, TriangleMesh},
@@ -11,8 +13,7 @@ use math::{
 use numpde::d2::PoissonProblem;
 use wasm_bindgen::prelude::*;
 
-use renderer::{DrawScene, Renderer, TriangleBuffer};
-use web_sys::WebGl2RenderingContext;
+use renderer::Renderer;
 
 #[wasm_bindgen]
 pub struct TestScene {
@@ -48,11 +49,7 @@ impl TestScene {
             ]);
         }
 
-        renderer.set_fragment_shader_color(self.red as f32, self.green as f32, self.blue as f32)?;
-
-        TriangleBuffer::from_slice(&vertices)
-            .with_wireframe()
-            .draw(renderer)
+        renderer.draw_scene(&TriangleBuffer::from_slice(&vertices).with_wireframe())
     }
 
     pub fn plot_values(&self, renderer: &Renderer, values: &[f64]) -> Result<(), JsValue> {
@@ -72,61 +69,56 @@ impl TestScene {
             ]);
         }
 
-        renderer.set_fragment_shader_color(self.red as f32, self.green as f32, self.blue as f32)?;
-
-        TriangleBuffer::from_slice(&vertices)
-            .with_wireframe()
-            .draw(renderer)
+        renderer.draw_scene(&TriangleBuffer::from_slice(&vertices).with_wireframe())
     }
 
     pub fn draw_coordinate_system(
         &self,
         renderer: &Renderer,
-        xbounds: (f32, f32),
-        ybounds: (f32, f32),
-        zbounds: (f32, f32),
+        xbounds: (f64, f64),
+        ybounds: (f64, f64),
+        zbounds: (f64, f64),
     ) -> Result<(), JsValue> {
         let vertices = vec![
-            xbounds.0, zbounds.0, ybounds.0, //
-            xbounds.1, zbounds.0, ybounds.0, //
-            xbounds.0, zbounds.0, ybounds.0, //
-            xbounds.0, zbounds.1, ybounds.0, //
-            xbounds.0, zbounds.0, ybounds.0, //
-            xbounds.0, zbounds.0, ybounds.1, //
-            xbounds.1, zbounds.1, ybounds.1, //
-            xbounds.0, zbounds.1, ybounds.1, //
-            xbounds.1, zbounds.1, ybounds.1, //
-            xbounds.1, zbounds.0, ybounds.1, //
-            xbounds.1, zbounds.1, ybounds.1, //
-            xbounds.1, zbounds.1, ybounds.0, //
-            xbounds.1, zbounds.1, ybounds.0, //
-            xbounds.0, zbounds.1, ybounds.0, //
-            xbounds.1, zbounds.1, ybounds.0, //
-            xbounds.1, zbounds.0, ybounds.0, //
-            xbounds.0, zbounds.0, ybounds.1, //
-            xbounds.1, zbounds.0, ybounds.1, //
-            xbounds.0, zbounds.0, ybounds.1, //
-            xbounds.0, zbounds.1, ybounds.1, //
-            xbounds.0, zbounds.1, ybounds.1, //
-            xbounds.0, zbounds.1, ybounds.0, //
-            xbounds.1, zbounds.0, ybounds.1, //
-            xbounds.1, zbounds.0, ybounds.0, //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.0), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.1, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.0), //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.0, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.1), //
+            Vec3::new(xbounds.0, zbounds.1, ybounds.0), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.1), //
+            Vec3::new(xbounds.1, zbounds.0, ybounds.0), //
         ];
 
-        renderer.set_fragment_shader_color(0.0, 0.0, 0.0)?;
-        renderer.draw_buffered_primitives(&vertices, 3, WebGl2RenderingContext::LINES)
+        renderer.draw_scene(&LineBuffer::from_slice(&vertices))
     }
 }
 
 impl DrawScene for TestScene {
     fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
         renderer.clear(1.0, 1.0, 1.0);
-        renderer.sync_camera(&self.camera)?;
+        renderer.sync_camera(&self.camera, renderer.use_program("shader")?)?;
 
         // self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
         // self.plot_function(renderer, &|_x, _y| 0.0)?;
-        self.plot_values(renderer, &self.solution)?;
 
+        self.plot_values(renderer, &self.solution)?;
         self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
 
         Ok(())
