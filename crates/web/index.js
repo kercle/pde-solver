@@ -18,14 +18,6 @@ import('./pkg').then(wasm => {
     wasm.resize_viewport(renderer, scene, canvas.width, canvas.height);
   });
 
-  document.getElementById('change-color').addEventListener('click', () => {
-    scene.red = document.getElementById('red').value / 255.0;
-    scene.green = document.getElementById('green').value / 255.0;
-    scene.blue = document.getElementById('blue').value / 255.0;
-
-    wasm.draw_scene(renderer, scene);
-  });
-
   document.getElementById('reset-view').addEventListener('click', () => {
     wasm.reset_view(renderer, scene);
   });
