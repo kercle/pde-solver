@@ -1,5 +1,7 @@
 // For more comments about what's going on here, check out the `hello_world`
 // example.
+import './index.css';
+
 import('./pkg').then(wasm => {
   let canvas = document.getElementById('canvas');
   canvas.width = window.innerWidth;
