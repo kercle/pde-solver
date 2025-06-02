@@ -14,6 +14,9 @@ window.MathJax = {
 };
 
 import('./pkg').then(wasm => {
+  // Setup:
+  // ======
+
   import('mathjax/es5/tex-mml-chtml.js').then(() => {
     window.MathJax.startup.promise.then(() => {
       window.MathJax.typesetPromise();
@@ -37,10 +40,8 @@ import('./pkg').then(wasm => {
     wasm.resize_viewport(renderer, scene, canvas.clientWidth, canvas.clientHeight);
   });
 
-  document.getElementById('reset-view').addEventListener('click', () => {
-    wasm.reset_view(renderer, scene);
-  });
-
+  // Camera controls:
+  // ================
 
   let isDragging = false;
   let lastX = 0;
@@ -81,5 +82,16 @@ import('./pkg').then(wasm => {
   // Optional: handle mouse leaving the canvas
   canvas.addEventListener('mouseleave', () => {
     isDragging = false;
+  });
+
+  // Sidebar controls:
+  // =================
+
+  document.getElementById('reset-view').addEventListener('click', () => {
+    wasm.reset_view(renderer, scene);
+  });
+
+  document.getElementById('mesh-select').addEventListener('change', (event) => {
+    wasm.render_with_mesh(renderer, scene, event.target.value);
   });
 }).catch(console.error);

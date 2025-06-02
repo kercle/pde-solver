@@ -255,7 +255,55 @@ pub fn rotate_camera(
 #[wasm_bindgen]
 pub fn reset_view(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
     scene.camera.set_position(Vec3::new(1.8, 1.8, -3.0));
-    scene.draw(renderer)?;
+    scene.draw(renderer)
+}
 
-    Ok(())
+#[wasm_bindgen]
+pub fn render_with_mesh(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    mesh: &str,
+) -> Result<(), JsValue> {
+    let mesh = match mesh {
+        "P1" => TriangleMesh::from_matlab_data(
+            &numpde::reference_data::femp1_poisson::meshes::P1,
+            &numpde::reference_data::femp1_poisson::meshes::T1,
+            &numpde::reference_data::femp1_poisson::meshes::E1,
+        ),
+        "P2" => TriangleMesh::from_matlab_data(
+            &numpde::reference_data::femp1_poisson::meshes::P2,
+            &numpde::reference_data::femp1_poisson::meshes::T2,
+            &numpde::reference_data::femp1_poisson::meshes::E2,
+        ),
+        "P3" => TriangleMesh::from_matlab_data(
+            &numpde::reference_data::femp1_poisson::meshes::P3,
+            &numpde::reference_data::femp1_poisson::meshes::T3,
+            &numpde::reference_data::femp1_poisson::meshes::E3,
+        ),
+        "P4" => TriangleMesh::from_matlab_data(
+            &numpde::reference_data::femp1_poisson::meshes::P4,
+            &numpde::reference_data::femp1_poisson::meshes::T4,
+            &numpde::reference_data::femp1_poisson::meshes::E4,
+        ),
+        "P5" => TriangleMesh::from_matlab_data(
+            &numpde::reference_data::femp1_poisson::meshes::P5,
+            &numpde::reference_data::femp1_poisson::meshes::T5,
+            &numpde::reference_data::femp1_poisson::meshes::E5,
+        ),
+        _ => return Err(JsValue::from_str("Unknown mesh type")),
+    };
+
+    let f1 = |p: Vec2<f64>| {
+        5.0 * consts::PI.powi(2) / 4.0
+            * (consts::PI * p.x / 2.0).cos()
+            * (consts::PI * p.y / 2.0).sin()
+    };
+
+    let poisson_problem = PoissonProblem::new(mesh.clone(), f1, |_| 0.0);
+    let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
+
+    scene.mesh = mesh;
+    scene.solution = solution.as_slice().to_vec();
+
+    scene.draw(renderer)
 }
