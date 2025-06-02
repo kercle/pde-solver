@@ -293,8 +293,8 @@ pub mod d2 {
 
             let poisson_problem = PoissonProblem::new(
                 mesh,
-                |p| -2.0f32 * (p.x.pow(2) + p.y.pow(2) - 2.0f32), // -2(x²+y²-2)
-                |_| 0.0,                                          // Dirichlet boundary condition
+                |p| -2.0 * (p.x.pow(2) + p.y.pow(2) - 2.0), // -2(x²+y²-2)
+                |_| 0.0,                                    // Dirichlet boundary condition
             );
 
             let result = poisson_problem
@@ -302,23 +302,23 @@ pub mod d2 {
                 .expect("Failed to solve Poisson problem");
 
             let expected_solution = VecN::from_slice(&[
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.0f32,    //
-                0.8995f32, //
-                0.6410f32, //
-                0.6673f32, //
-                0.7237f32, //
-                0.7970f32, //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.0,    //
+                0.8995, //
+                0.6410, //
+                0.6673, //
+                0.7237, //
+                0.7970, //
             ]);
 
             assert!(

@@ -6,6 +6,7 @@ use math::{
     linalg::{Mat3, Vec2, Vec3},
     mesh::{Triangle, TriangleMesh},
 };
+use numpde::d2::PoissonProblem;
 use wasm_bindgen::prelude::*;
 
 use renderer::{DrawScene, Renderer, TriangleBuffer};
@@ -15,18 +16,19 @@ use web_sys::WebGl2RenderingContext;
 pub struct TestScene {
     camera: LookAtTargetCamera,
 
-    mesh: TriangleMesh<Vec2<f32>>,
+    mesh: TriangleMesh<Vec2<f64>>,
+    solution: Vec<f64>,
 
-    pub red: f32,
-    pub green: f32,
-    pub blue: f32,
+    pub red: f64,
+    pub green: f64,
+    pub blue: f64,
 }
 
 impl TestScene {
     pub fn plot_function(
         &self,
         renderer: &Renderer,
-        func: &dyn Fn(f32, f32) -> f32,
+        func: &dyn Fn(f64, f64) -> f64,
     ) -> Result<(), JsValue> {
         let mut vertices = Vec::new();
 
@@ -44,19 +46,35 @@ impl TestScene {
             ]);
         }
 
-        renderer.set_fragment_shader_color(self.red, self.green, self.blue)?;
+        renderer.set_fragment_shader_color(self.red as f32, self.green as f32, self.blue as f32)?;
 
         TriangleBuffer::from_slice(&vertices)
             .with_wireframe()
             .draw(renderer)
-        // renderer.draw_buffered_primitives(
-        //     &vertices,
-        //     3,
-        //     match mode {
-        //         PlotMode::Faces => WebGl2RenderingContext::TRIANGLES,
-        //         PlotMode::Wires => WebGl2RenderingContext::LINES,
-        //     },
-        // )
+    }
+
+    pub fn plot_values(&self, renderer: &Renderer, values: &[f64]) -> Result<(), JsValue> {
+        let mut vertices = Vec::new();
+
+        for (idx_0, idx_1, idx_2) in self.mesh.iter_triangle_indices() {
+            let (v0, v1, v2) = (
+                self.mesh.get_vertex(idx_0).unwrap(),
+                self.mesh.get_vertex(idx_1).unwrap(),
+                self.mesh.get_vertex(idx_2).unwrap(),
+            );
+
+            vertices.extend_from_slice(&[
+                Vec3::new(v0.x, values[idx_0], v0.y), // Vertex 1
+                Vec3::new(v1.x, values[idx_1], v1.y), // Vertex 2
+                Vec3::new(v2.x, values[idx_2], v2.y), // Vertex 3
+            ]);
+        }
+
+        renderer.set_fragment_shader_color(self.red as f32, self.green as f32, self.blue as f32)?;
+
+        TriangleBuffer::from_slice(&vertices)
+            .with_wireframe()
+            .draw(renderer)
     }
 
     pub fn draw_coordinate_system(
@@ -105,6 +123,7 @@ impl DrawScene for TestScene {
 
         // self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
         self.plot_function(renderer, &|_x, _y| 0.0)?;
+        self.plot_values(renderer, &self.solution)?;
 
         self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
 
@@ -147,9 +166,18 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         &numpde::reference_data::femp1_poisson::meshes::E1,
     );
 
+    let poisson_problem = PoissonProblem::new(
+        mesh.clone(),
+        |p| -2.0 * (p.x.powf(2.0) + p.y.powf(2.0) - 2.0),
+        |_| 0.0,
+    );
+
+    let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
+
     TestScene {
         camera,
         mesh,
+        solution: solution.as_slice().to_vec(),
         red,
         green,
         blue,

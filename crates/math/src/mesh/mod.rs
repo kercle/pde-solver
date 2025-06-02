@@ -19,6 +19,7 @@ impl<T: Clone> Iterator for MeshIterator<'_, T> {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct TriangleMesh<T> {
     vertices: Vec<T>,
     triangles: Vec<(usize, usize, usize)>,
@@ -72,7 +73,7 @@ impl<T: Float> TriangleMesh<Vec2<T>> {
     pub fn from_matlab_data(
         vertices_raw: &[[T; 2]],
         triangles_raw: &[[usize; 4]],
-        boundary_raw: &[(usize, usize, f32, f32, usize, usize, usize)],
+        boundary_raw: &[(usize, usize, T, T, usize, usize, usize)],
     ) -> Self {
         let mut vertices = Vec::new();
         for vertex in vertices_raw {

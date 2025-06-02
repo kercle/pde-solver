@@ -8,12 +8,12 @@ pub trait DrawScene {
 }
 
 pub struct TriangleBuffer {
-    vertices: Vec<Vec3<f32>>,
+    vertices: Vec<Vec3<f64>>,
     draw_wireframe: bool,
 }
 
 impl TriangleBuffer {
-    pub fn from_slice(vertices: &[Vec3<f32>]) -> Self {
+    pub fn from_slice(vertices: &[Vec3<f64>]) -> Self {
         Self {
             vertices: vertices.to_vec(),
             draw_wireframe: false,
@@ -40,7 +40,7 @@ impl TriangleBuffer {
 
         let mut buffer = Vec::with_capacity(buffer_size);
         for (idx, vertex) in self.vertices.iter().enumerate() {
-            buffer.extend_from_slice(&[vertex.x, vertex.y, vertex.z]);
+            buffer.extend_from_slice(&[vertex.x as f32, vertex.y as f32, vertex.z as f32]);
 
             if self.draw_wireframe {
                 match idx % 3 {
