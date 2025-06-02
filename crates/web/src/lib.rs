@@ -160,13 +160,13 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
     let green = 0.0;
     let blue = 0.0;
 
-    let mesh: TriangleMesh<Vec2<f64>> =
-        TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 31, 31);
-    // let mesh = TriangleMesh::from_matlab_data(
-    //     &numpde::reference_data::femp1_poisson::meshes::P5,
-    //     &numpde::reference_data::femp1_poisson::meshes::T5,
-    //     &numpde::reference_data::femp1_poisson::meshes::E5,
-    // );
+    // let mesh: TriangleMesh<Vec2<f64>> =
+    //     TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 31, 31);
+    let mesh = TriangleMesh::from_matlab_data(
+        &numpde::reference_data::femp1_poisson::meshes::P4,
+        &numpde::reference_data::femp1_poisson::meshes::T4,
+        &numpde::reference_data::femp1_poisson::meshes::E4,
+    );
 
     let f1 = |p: Vec2<f64>| {
         5.0 * consts::PI.powi(2) / 4.0

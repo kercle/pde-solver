@@ -2,12 +2,14 @@ use num_traits::Float;
 
 use crate::linalg::{VecN, sparse::MatCoo};
 
+use super::preconditioners::PreconditionerFn;
+
 pub fn solve_cg<T: Float + std::fmt::Debug>(
     a: MatCoo<T>,
     b: VecN<T>,
     tol: T,
     max_iter: usize,
-    preconditioner: Option<&dyn Fn(&MatCoo<T>, &VecN<T>) -> VecN<T>>,
+    preconditioner: Option<&PreconditionerFn<T>>,
 ) -> VecN<T> {
     let mut x = VecN::zeros(a.cols());
     let mut r = b.clone();
@@ -39,12 +41,12 @@ pub fn solve_cg<T: Float + std::fmt::Debug>(
     x
 }
 
-pub fn solve_cgs<T: Float + std::fmt::Debug>(
+pub fn solve_cgs<T: Float + 'static>(
     a: MatCoo<T>,
     b: VecN<T>,
     tol: T,
     max_iter: usize,
-    preconditioner: Option<&dyn Fn(&MatCoo<T>, &VecN<T>) -> VecN<T>>,
+    preconditioner: Option<&PreconditionerFn<T>>,
 ) -> VecN<T> {
     let n = a.cols();
     let mut x = VecN::zeros(n);

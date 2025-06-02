@@ -106,7 +106,7 @@ impl<T: Float> MatCoo<T> {
 impl<T: Float> ops::Index<(usize, usize)> for MatCoo<T> {
     type Output = T;
 
-    fn index<'a>(&'a self, (row, col): (usize, usize)) -> &'a T {
+    fn index(&self, (row, col): (usize, usize)) -> &T {
         assert!(row < self.rows && col < self.cols, "Index out of bounds");
 
         if let Ok(index) = self.index_of(row, col) {
@@ -118,7 +118,7 @@ impl<T: Float> ops::Index<(usize, usize)> for MatCoo<T> {
 }
 
 impl<T: Float> ops::IndexMut<(usize, usize)> for MatCoo<T> {
-    fn index_mut<'a>(&'a mut self, (row, col): (usize, usize)) -> &'a mut T {
+    fn index_mut(&mut self, (row, col): (usize, usize)) -> &mut T {
         assert!(row < self.rows && col < self.cols, "Index out of bounds");
 
         let index = self.index_of(row, col);

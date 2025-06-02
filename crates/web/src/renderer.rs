@@ -76,7 +76,7 @@ impl TriangleBuffer {
             3 * std::mem::size_of::<f32>() as i32
         };
 
-        let position_attribute_location = ctx.get_attrib_location(&program, "position");
+        let position_attribute_location = ctx.get_attrib_location(program, "position");
         ctx.vertex_attrib_pointer_with_i32(
             position_attribute_location as u32,
             3,
@@ -88,7 +88,7 @@ impl TriangleBuffer {
         ctx.enable_vertex_attrib_array(position_attribute_location as u32);
 
         if self.draw_wireframe {
-            let barycentric_attribute_location = ctx.get_attrib_location(&program, "barycentric");
+            let barycentric_attribute_location = ctx.get_attrib_location(program, "barycentric");
             ctx.vertex_attrib_pointer_with_i32(
                 barycentric_attribute_location as u32,
                 3,
@@ -226,7 +226,7 @@ impl Renderer {
         // (aka do a memory allocation in Rust) it'll cause the buffer to change,
         // causing the `Float32Array` to be invalid.
         unsafe {
-            let positions_array_buf_view = js_sys::Float32Array::view(&vertices);
+            let positions_array_buf_view = js_sys::Float32Array::view(vertices);
             ctx.buffer_data_with_array_buffer_view(
                 WebGl2RenderingContext::ARRAY_BUFFER,
                 &positions_array_buf_view,

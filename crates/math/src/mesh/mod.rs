@@ -31,6 +31,10 @@ impl<T: Clone> TriangleMesh<T> {
         self.triangles.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.triangles.is_empty()
+    }
+
     pub fn vertex_count(&self) -> usize {
         self.vertices.len()
     }

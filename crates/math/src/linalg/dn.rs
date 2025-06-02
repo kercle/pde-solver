@@ -74,14 +74,14 @@ impl<T: Float> VecN<T> {
 impl<T: Float> ops::Index<usize> for VecN<T> {
     type Output = T;
 
-    fn index<'a>(&'a self, index: usize) -> &'a T {
+    fn index(&self, index: usize) -> &T {
         assert!(index < self.dim(), "Index out of bounds");
         &self.data[index]
     }
 }
 
 impl<T: Float> ops::IndexMut<usize> for VecN<T> {
-    fn index_mut<'a>(&'a mut self, index: usize) -> &'a mut T {
+    fn index_mut(&mut self, index: usize) -> &mut T {
         assert!(index < self.dim(), "Index out of bounds");
         &mut self.data[index]
     }

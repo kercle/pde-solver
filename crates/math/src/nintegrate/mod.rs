@@ -24,10 +24,8 @@ pub fn quad5() -> ([f64; 7], [f64; 7], [f64; 7]) {
         [third, b, a, b, d, c, d], // lam3
     ];
 
-    for i in 0..7 {
-        xnod[i] = lam[0][i];
-        ynod[i] = lam[1][i];
-    }
+    xnod.clone_from_slice(&lam[0]);
+    ynod.clone_from_slice(&lam[1]);
 
     (xnod, ynod, w)
 }

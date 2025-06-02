@@ -182,9 +182,9 @@ impl<T: Float> ops::Mul<Mat3<T>> for Mat3<T> {
 
     fn mul(self, other: Self) -> Self::Output {
         let mut result = [[T::zero(); 3]; 3];
-        for i in 0..3 {
-            for j in 0..3 {
-                result[i][j] = self.m[i][0] * other.m[0][j]
+        for (i, row) in result.iter_mut().enumerate() {
+            for (j, entry) in row.iter_mut().enumerate() {
+                *entry = self.m[i][0] * other.m[0][j]
                     + self.m[i][1] * other.m[1][j]
                     + self.m[i][2] * other.m[2][j];
             }

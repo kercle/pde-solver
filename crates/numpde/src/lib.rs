@@ -40,7 +40,7 @@ pub mod d2 {
         dy_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in y
     }
 
-    impl<'a, T: Float + std::fmt::Debug> PoissonProblem<'a, T> {
+    impl<'a, T: Float + 'static> PoissonProblem<'a, T> {
         pub fn new(
             mesh: TriangleMesh<Vec2<T>>,
             source_function: impl Fn(Vec2<T>) -> T + 'a,
@@ -93,7 +93,6 @@ pub mod d2 {
 
         pub fn solve(&self, tolerance: T, num_iterations: usize) -> Result<VecN<T>, String> {
             let dimu = self.mesh.vertex_count(); // dimension of the discrete space
-            let dimelu = 3; // number of dof per element
 
             let mut a = MatCoo::<T>::new(dimu, dimu);
             let mut b = VecN::<T>::zeros(dimu);
@@ -120,14 +119,12 @@ pub mod d2 {
 
                     let vert_indices = [vert_indices.0, vert_indices.1, vert_indices.2];
 
-                    for j in 0..dimelu {
-                        let jj = vert_indices[j];
+                    for (j, jj) in vert_indices.into_iter().enumerate() {
                         let dxsh = self.dx_shape_data[k][j];
                         let dysh = self.dy_shape_data[k][j];
                         let gradshj: Vec2<T> = mat_t_trans_inv * Vec2::new(dxsh, dysh);
 
-                        for i in 0..dimelu {
-                            let ii = vert_indices[i];
+                        for (i, ii) in vert_indices.into_iter().enumerate() {
                             let dxshi = self.dx_shape_data[k][i];
                             let dyshi = self.dy_shape_data[k][i];
                             let gradshi = mat_t_trans_inv * Vec2::new(dxshi, dyshi);
