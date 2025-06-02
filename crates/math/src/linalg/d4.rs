@@ -22,10 +22,22 @@ impl<T: Float> Mat4<T> {
 
     pub fn flatten(&self) -> [T; 16] {
         [
-            self.data[0][0], self.data[0][1], self.data[0][2], self.data[0][3],
-            self.data[1][0], self.data[1][1], self.data[1][2], self.data[1][3],
-            self.data[2][0], self.data[2][1], self.data[2][2], self.data[2][3],
-            self.data[3][0], self.data[3][1], self.data[3][2], self.data[3][3],
+            self.data[0][0],
+            self.data[0][1],
+            self.data[0][2],
+            self.data[0][3],
+            self.data[1][0],
+            self.data[1][1],
+            self.data[1][2],
+            self.data[1][3],
+            self.data[2][0],
+            self.data[2][1],
+            self.data[2][2],
+            self.data[2][3],
+            self.data[3][0],
+            self.data[3][1],
+            self.data[3][2],
+            self.data[3][3],
         ]
     }
 }

@@ -83,7 +83,10 @@ impl<T: Float> MatCoo<T> {
             let new_col = cols.iter().position(|&c| c == *col);
 
             if let (Some(new_row), Some(new_col)) = (new_row, new_col) {
-                assert!(new_row < rows.len() && new_col < cols.len(), "Index out of bounds");
+                assert!(
+                    new_row < rows.len() && new_col < cols.len(),
+                    "Index out of bounds"
+                );
 
                 sub_entries.push((new_row, new_col, *value));
             }

@@ -3,8 +3,8 @@ mod d3;
 mod d4;
 mod dn;
 
-pub mod sparse;
 pub mod solvers;
+pub mod sparse;
 
 pub use d2::*;
 pub use d3::*;
