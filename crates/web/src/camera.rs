@@ -45,6 +45,10 @@ impl LookAtTargetCamera {
         self.position
     }
 
+    pub fn get_target(&self) -> Vec3<f32> {
+        self.target
+    }
+
     pub fn set_width(&mut self, width: f32) {
         self.width = width;
     }
@@ -57,8 +61,8 @@ impl LookAtTargetCamera {
 impl Camera for LookAtTargetCamera {
     fn get_model_view_matrix(&self) -> Mat4<f32> {
         let forward = (self.target - self.position).unit_vector();
-        let right = Vec3::new(0.0, 1.0, 0.0).cross(forward).unit_vector();
-        let up = forward.cross(right).unit_vector();
+        let right = Vec3::new(0.0, 1.0, 0.0).cross(&forward).unit_vector();
+        let up = forward.cross(&right).unit_vector();
 
         Mat4::from([
             [right.x, up.x, -forward.x, 0.0],

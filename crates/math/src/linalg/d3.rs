@@ -14,12 +14,36 @@ impl<T: Float> Vec3<T> {
         Vec3 { x, y, z }
     }
 
-    pub fn norm(self) -> T {
+    pub fn unit_x() -> Self {
+        Vec3 {
+            x: T::one(),
+            y: T::zero(),
+            z: T::zero(),
+        }
+    }
+
+    pub fn unit_y() -> Self {
+        Vec3 {
+            x: T::zero(),
+            y: T::one(),
+            z: T::zero(),
+        }
+    }
+
+    pub fn unit_z() -> Self {
+        Vec3 {
+            x: T::zero(),
+            y: T::zero(),
+            z: T::one(),
+        }
+    }
+
+    pub fn norm_l2(self) -> T {
         (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
     }
 
     pub fn normalize(&mut self) {
-        let length = self.norm();
+        let length = self.norm_l2();
 
         self.x = self.x / length;
         self.y = self.y / length;
@@ -32,7 +56,7 @@ impl<T: Float> Vec3<T> {
         vec
     }
 
-    pub fn cross(self, other: Self) -> Self {
+    pub fn cross(self, other: &Self) -> Self {
         Vec3 {
             x: self.y * other.z - self.z * other.y,
             y: self.z * other.x - self.x * other.z,
@@ -42,6 +66,18 @@ impl<T: Float> Vec3<T> {
 
     pub fn dot(self, other: Self) -> T {
         self.x * other.x + self.y * other.y + self.z * other.z
+    }
+}
+
+impl<T: Float> ops::Add for Vec3<T> {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self::Output {
+        Vec3 {
+            x: self.x + other.x,
+            y: self.y + other.y,
+            z: self.z + other.z,
+        }
     }
 }
 
@@ -99,6 +135,32 @@ impl<T: Float> Mat3<T> {
             [angle.cos(), -angle.sin(), T::zero()],
             [angle.sin(), angle.cos(), T::zero()],
             [T::zero(), T::zero(), T::one()],
+        ])
+    }
+
+    pub fn from_axis_angle(axis: &Vec3<T>, angle: T) -> Self {
+        let axis = axis.unit_vector();
+        let (x, y, z) = (axis.x, axis.y, axis.z);
+        let cos = angle.cos();
+        let sin = angle.sin();
+        let one_minus_cos = T::one() - cos;
+
+        Mat3::from([
+            [
+                cos + x * x * one_minus_cos,
+                x * y * one_minus_cos - z * sin,
+                x * z * one_minus_cos + y * sin,
+            ],
+            [
+                y * x * one_minus_cos + z * sin,
+                cos + y * y * one_minus_cos,
+                y * z * one_minus_cos - x * sin,
+            ],
+            [
+                z * x * one_minus_cos - y * sin,
+                z * y * one_minus_cos + x * sin,
+                cos + z * z * one_minus_cos,
+            ],
         ])
     }
 }

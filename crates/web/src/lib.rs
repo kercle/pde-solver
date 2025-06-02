@@ -218,7 +218,7 @@ pub fn zoom_canvas(
 ) -> Result<(), JsValue> {
     let mut pos = scene.camera.get_position();
 
-    let current_norm = pos.norm();
+    let current_norm = pos.norm_l2();
     pos.normalize();
 
     if current_norm + delta < 0.01 {
@@ -240,11 +240,16 @@ pub fn rotate_camera(
     horizontal_angle: f32,
     vertical_angle: f32,
 ) -> Result<(), JsValue> {
-    let mut pos = scene.camera.get_position();
-    pos = Mat3::rotation_y(horizontal_angle) * Mat3::rotation_x(vertical_angle) * pos;
-    scene.camera.set_position(pos);
+    let target = scene.camera.get_target();
+    let delta_pos = scene.camera.get_position() - target;
 
-    scene.camera.set_position(pos);
+    let right = delta_pos.cross(&Vec3::unit_y()).unit_vector();
+
+    let new_delta_pos = Mat3::rotation_y(horizontal_angle)
+        * Mat3::from_axis_angle(&right, vertical_angle)
+        * delta_pos;
+
+    scene.camera.set_position(target + new_delta_pos);
     renderer.draw_scene(scene)?;
 
     Ok(())
