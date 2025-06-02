@@ -26,12 +26,19 @@ import('./pkg').then(wasm => {
     wasm.draw_scene(renderer, scene);
   });
 
+  document.getElementById('reset-view').addEventListener('click', () => {
+    wasm.reset_view(renderer, scene);
+  });
+
+
   let isDragging = false;
   let lastX = 0;
   let lastY = 0;
 
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
+
+    if (Math.abs(event.deltaY) < 0.01) return;
 
     const delta = event.deltaY / Math.abs(event.deltaY);
 

@@ -1,6 +1,8 @@
 mod camera;
 mod renderer;
 
+use std::f64::consts;
+
 use camera::LookAtTargetCamera;
 use math::{
     linalg::{Mat3, Vec2, Vec3},
@@ -122,7 +124,7 @@ impl DrawScene for TestScene {
         renderer.sync_camera(&self.camera)?;
 
         // self.plot_function(renderer, &|x, y| (x * y).sin() * (x + y).cos() + 0.4)?;
-        self.plot_function(renderer, &|_x, _y| 0.0)?;
+        // self.plot_function(renderer, &|_x, _y| 0.0)?;
         self.plot_values(renderer, &self.solution)?;
 
         self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
@@ -166,11 +168,15 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         &numpde::reference_data::femp1_poisson::meshes::E5,
     );
 
-    let poisson_problem = PoissonProblem::new(
-        mesh.clone(),
-        |p| -2.0 * (p.x.powf(2.0) + p.y.powf(2.0) - 2.0),
-        |_| 0.0,
-    );
+    let f1 = |p: Vec2<f64>| {
+        5.0 * consts::PI.powi(2) / 4.0
+            * (consts::PI * p.x / 2.0).cos()
+            * (consts::PI * p.y / 2.0).sin()
+    };
+
+    let _f2 = |p: Vec2<f64>| -2.0 * (p.x.powi(2) + p.y.powi(2) - 2.0);
+
+    let poisson_problem = PoissonProblem::new(mesh.clone(), f1, |_| 0.0);
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
@@ -239,6 +245,14 @@ pub fn rotate_camera(
     scene.camera.set_position(pos);
 
     scene.camera.set_position(pos);
+    renderer.draw_scene(scene)?;
+
+    Ok(())
+}
+
+#[wasm_bindgen]
+pub fn reset_view(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
+    scene.camera.set_position(Vec3::new(0.0, 2.2, -3.0));
     renderer.draw_scene(scene)?;
 
     Ok(())
