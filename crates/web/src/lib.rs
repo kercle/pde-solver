@@ -2,8 +2,6 @@ mod camera;
 mod draw;
 mod renderer;
 
-use std::f64::consts;
-
 use camera::LookAtTargetCamera;
 use draw::{LineBuffer, TriangleBuffer};
 use math::{
@@ -20,6 +18,7 @@ pub struct TestScene {
     camera: LookAtTargetCamera,
 
     mesh: TriangleMesh<Vec2<f64>>,
+    source_function: String,
     solution: Vec<f64>,
 
     pub red: f64,
@@ -73,9 +72,12 @@ impl TestScene {
             ]);
         }
 
+        let z_low = values.iter().cloned().fold(f64::INFINITY, f64::min);
+        let z_high = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+
         let shader = renderer.use_shader("plot3d")?;
-        shader.set_float("zLow", -0.6);
-        shader.set_float("zHigh", 0.6);
+        shader.set_float("zLow", z_low as f32);
+        shader.set_float("zHigh", z_high as f32);
         renderer.draw_obj(
             &TriangleBuffer::from_slice(&vertices).with_wireframe(),
             &self.camera,
@@ -170,21 +172,15 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         &numpde::reference_data::femp1_poisson::meshes::E4,
     );
 
-    let f1 = |p: Vec2<f64>| {
-        5.0 * consts::PI.powi(2) / 4.0
-            * (consts::PI * p.x / 2.0).cos()
-            * (consts::PI * p.y / 2.0).sin()
-    };
-
-    let _f2 = |p: Vec2<f64>| -2.0 * (p.x.powi(2) + p.y.powi(2) - 2.0);
-
-    let poisson_problem = PoissonProblem::new(mesh.clone(), f1, |_| 0.0);
+    let source_function = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)".to_string();
+    let poisson_problem = PoissonProblem::new(mesh.clone(), calc::parse(&source_function), |_| 0.0);
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
     TestScene {
         camera,
         mesh,
+        source_function,
         solution: solution.as_slice().to_vec(),
         red,
         green,
@@ -293,16 +289,31 @@ pub fn render_with_mesh(
         _ => return Err(JsValue::from_str("Unknown mesh type")),
     };
 
-    let f1 = |p: Vec2<f64>| {
-        5.0 * consts::PI.powi(2) / 4.0
-            * (consts::PI * p.x / 2.0).cos()
-            * (consts::PI * p.y / 2.0).sin()
-    };
-
-    let poisson_problem = PoissonProblem::new(mesh.clone(), f1, |_| 0.0);
+    let poisson_problem =
+        PoissonProblem::new(mesh.clone(), calc::parse(&scene.source_function), |_| 0.0);
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
     scene.mesh = mesh;
+    scene.solution = solution.as_slice().to_vec();
+
+    scene.draw(renderer)
+}
+
+#[wasm_bindgen]
+pub fn render_with_source_function(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    source_function: String,
+) -> Result<(), JsValue> {
+    scene.source_function = source_function;
+
+    let poisson_problem = PoissonProblem::new(
+        scene.mesh.clone(),
+        calc::parse(&scene.source_function),
+        |_| 0.0,
+    );
+    let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
+
     scene.solution = solution.as_slice().to_vec();
 
     scene.draw(renderer)

@@ -94,4 +94,8 @@ import('./pkg').then(wasm => {
   document.getElementById('mesh-select').addEventListener('change', (event) => {
     wasm.render_with_mesh(renderer, scene, event.target.value);
   });
+
+  document.getElementById('source-function-select').addEventListener('change', (event) => {
+    wasm.render_with_source_function(renderer, scene, event.target.value);
+  }, false);
 }).catch(console.error);
