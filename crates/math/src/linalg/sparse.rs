@@ -74,6 +74,30 @@ impl<T: Float> MatCoo<T> {
         }
         diag
     }
+
+    pub fn sub_matrix(&self, rows: &[usize], cols: &[usize]) -> MatCoo<T> {
+        let mut sub_entries = Vec::new();
+
+        for (row, col, value) in &self.entries {
+            let new_row = rows.iter().position(|&r| r == *row);
+            let new_col = cols.iter().position(|&c| c == *col);
+
+            if let (Some(new_row), Some(new_col)) = (new_row, new_col) {
+                assert!(new_row < rows.len() && new_col < cols.len(), "Index out of bounds");
+
+                sub_entries.push((new_row, new_col, *value));
+            }
+        }
+
+        sub_entries.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+
+        MatCoo {
+            rows: rows.len(),
+            cols: cols.len(),
+            entries: sub_entries,
+            zero: self.zero,
+        }
+    }
 }
 
 impl<T: Float> ops::Index<(usize, usize)> for MatCoo<T> {

@@ -4,7 +4,10 @@ mod shape;
 pub mod d2 {
     use math::{
         apply_zipped,
-        linalg::{Mat2, MatCoo, Vec2, VecN},
+        linalg::{
+            Mat2, MatCoo, Vec2, VecN,
+            solvers::{preconditioners, sparse::solve_cgs},
+        },
         mesh::{Triangle, TriangleMesh},
         nintegrate::quad5,
     };
@@ -88,13 +91,12 @@ pub mod d2 {
             }
         }
 
-        pub fn solve(&self) -> Result<(), String> {
+        pub fn solve(&self, tolerance: T, num_iterations: usize) -> Result<VecN<T>, String> {
             let dimu = self.mesh.vertex_count(); // dimension of the discrete space
             let dimelu = 3; // number of dof per element
 
             let mut a = MatCoo::<T>::new(dimu, dimu);
             let mut b = VecN::<T>::zeros(dimu);
-            let mut u_sol = VecN::<T>::zeros(dimu);
 
             let triangle_iter = self.mesh.iter_triangle_indices().zip(self.mesh.iter());
 
@@ -150,18 +152,30 @@ pub mod d2 {
 
             b = &b - (&a * &b_correction);
 
-            // % Reduced linear system
+            let interior_indices: Vec<usize> = self.mesh.iter_interior_indices().collect();
 
-            // A=A(intvec,intvec);
-            // b=b(intvec);
-            // redusol=A\b;       % solution of the reduced linear system
+            let sub_a = a.sub_matrix(&interior_indices, &interior_indices);
+            let sub_b = b.sub_vector(&interior_indices);
 
-            // % reconstruction of complete solution vector
+            assert!(
+                sub_a.rows() == interior_indices.len(),
+                "Submatrix A has incorrect number of rows"
+            );
 
-            // usol(intvec)=redusol;
-            // usol(bcvec)=boundarycond;
+            let red_u_sol = solve_cgs(
+                sub_a,
+                sub_b,
+                tolerance,
+                num_iterations,
+                Some(&preconditioners::jacobi),
+            );
 
-            Ok(())
+            let mut u_sol = b_correction;
+            for (i, &idx) in interior_indices.iter().enumerate() {
+                u_sol[idx] = red_u_sol[i];
+            }
+
+            Ok(u_sol)
         }
     }
 
@@ -283,9 +297,34 @@ pub mod d2 {
                 |_| 0.0,                                          // Dirichlet boundary condition
             );
 
-            poisson_problem
-                .solve()
+            let result = poisson_problem
+                .solve(1.0e-6, 1000)
                 .expect("Failed to solve Poisson problem");
+
+            let expected_solution = VecN::from_slice(&[
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.0f32,    //
+                0.8995f32, //
+                0.6410f32, //
+                0.6673f32, //
+                0.7237f32, //
+                0.7970f32, //
+            ]);
+
+            assert!(
+                (&result - &expected_solution).norm_l1() < 1.0e-3,
+                "Solution does not match expected result"
+            );
         }
     }
 }

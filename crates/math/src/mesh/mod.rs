@@ -63,7 +63,7 @@ impl<T: Clone> TriangleMesh<T> {
         self.boundary.iter().cloned()
     }
 
-    pub fn iter_internal_indices(&self) -> impl Iterator<Item = usize> + '_ {
+    pub fn iter_interior_indices(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.vertex_count()).filter(|i| !self.boundary.contains(i))
     }
 }

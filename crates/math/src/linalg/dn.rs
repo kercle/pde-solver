@@ -20,6 +20,21 @@ impl<T: Float> VecN<T> {
         }
     }
 
+    pub fn sub_vector(&self, indices: &[usize]) -> Self {
+        let mut result = Vec::with_capacity(indices.len());
+
+        let mut indices = indices.to_vec();
+        indices.sort();
+        indices.dedup();
+
+        for index in indices {
+            assert!(index < self.dim(), "Index out of bounds");
+
+            result.push(self.data[index]);
+        }
+        VecN::from_slice(&result)
+    }
+
     pub fn dim(&self) -> usize {
         self.data.len()
     }
@@ -45,6 +60,14 @@ impl<T: Float> VecN<T> {
 
     pub fn norm_l2(&self) -> T {
         self.dot(self).sqrt()
+    }
+
+    pub fn norm_l1(&self) -> T {
+        let mut result = T::zero();
+        for value in &self.data {
+            result = result + value.abs();
+        }
+        result
     }
 }
 
