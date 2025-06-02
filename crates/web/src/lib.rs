@@ -150,7 +150,7 @@ pub fn init() -> Result<Renderer, JsValue> {
 pub fn init_scene(width: f32, height: f32) -> TestScene {
     let camera = LookAtTargetCamera::new(
         Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.6, 2.2, -2.0),
+        Vec3::new(1.8, 1.8, -3.0),
         0.1,
         100.0,
         45.0,
@@ -254,7 +254,7 @@ pub fn rotate_camera(
 
 #[wasm_bindgen]
 pub fn reset_view(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
-    scene.camera.set_position(Vec3::new(1.6, 2.2, -2.0));
+    scene.camera.set_position(Vec3::new(1.8, 1.8, -3.0));
     scene.draw(renderer)?;
 
     Ok(())
