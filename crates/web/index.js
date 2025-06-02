@@ -4,7 +4,9 @@ import './index.css';
 
 import('./pkg').then(wasm => {
   let canvas = document.getElementById('canvas');
-  canvas.width = window.innerWidth;
+  // canvas.width = window.innerWidth;
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
 
   let renderer = wasm.init();
   let scene = wasm.init_scene(canvas.clientWidth, canvas.clientHeight);
@@ -12,12 +14,14 @@ import('./pkg').then(wasm => {
   wasm.draw_scene(renderer, scene);
 
   window.addEventListener('resize', () => {
-    canvas.width = window.innerWidth;
-    canvas.height = 800; // Fixed height for simplicity
+    // canvas.width = window.innerWidth;
+    // canvas.height = 800; // Fixed height for simplicity
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
 
-    console.log(`Resizing canvas to ${canvas.width}x${canvas.height}`);
+    console.log(`Resizing canvas to ${canvas.clientWidth}x${canvas.clientHeight}`);
 
-    wasm.resize_viewport(renderer, scene, canvas.width, canvas.height);
+    wasm.resize_viewport(renderer, scene, canvas.clientWidth, canvas.clientHeight);
   });
 
   document.getElementById('reset-view').addEventListener('click', () => {
