@@ -2,7 +2,7 @@
 
 precision highp float;
 
-const float lineWidth = 1.0;
+const float lineWidth = 0.8;
 
 uniform float zLow;
 uniform float zHigh;
@@ -47,5 +47,5 @@ vec3 zColor(float z) {
 
 void main() {
     vec3 heightColor = zColor(vPosition.y);
-    outColor = vec4(min(vec3(edgeFactor()), heightColor), 1.0);
+    outColor = vec4(vec3(edgeFactor()) * heightColor, 1.0);
 }
