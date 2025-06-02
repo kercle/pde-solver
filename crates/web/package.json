@@ -1,13 +1,18 @@
 {
   "scripts": {
+    "tailwind:build": "npx @tailwindcss/cli -i ./tailwind.css -o ./index.css --watch",
     "build": "webpack",
     "serve": "webpack serve"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.1.8",
     "@wasm-tool/wasm-pack-plugin": "1.5.0",
     "css-loader": "^7.1.2",
+    "daisyui": "^5.0.43",
     "html-webpack-plugin": "^5.6.0",
+    "mini-css-extract-plugin": "^2.9.2",
     "style-loader": "^4.0.0",
+    "tailwindcss": "^4.1.8",
     "webpack": "^5.97.0",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^5.0.4"
