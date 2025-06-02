@@ -4,6 +4,25 @@ use crate::{camera::Camera, draw::DrawableObject};
 use wasm_bindgen::prelude::*;
 use web_sys::{WebGl2RenderingContext, WebGlProgram, WebGlShader};
 
+pub struct ShaderProgram<'a> {
+    program: &'a WebGlProgram,
+    context: &'a WebGl2RenderingContext,
+}
+
+impl ShaderProgram<'_> {
+    pub fn set_color(&self, name: &str, red: f32, green: f32, blue: f32, alpha: f32) {
+        let uniform_color_location = self.context.get_uniform_location(self.program, name);
+        self.context
+            .uniform4fv_with_f32_array(uniform_color_location.as_ref(), &[red, green, blue, alpha]);
+    }
+
+    pub fn set_float(&self, name: &str, value: f32) {
+        let uniform_location = self.context.get_uniform_location(self.program, name);
+        self.context
+            .uniform1f(uniform_location.as_ref(), value);
+    }
+}
+
 #[wasm_bindgen]
 pub struct Renderer {
     context: WebGl2RenderingContext,
@@ -69,10 +88,13 @@ impl Renderer {
         Ok(())
     }
 
-    pub fn use_program(&self, name: &str) -> Result<&WebGlProgram, JsValue> {
+    pub fn use_program(&self, name: &str) -> Result<ShaderProgram, JsValue> {
         if let Some(program) = self.programs.get(name) {
             self.context.use_program(Some(program));
-            Ok(program)
+            Ok(ShaderProgram {
+                program,
+                context: &self.context,
+            })
         } else {
             Err(JsValue::from_str(&format!("Program '{}' not found", name)))
         }
@@ -117,15 +139,30 @@ impl Renderer {
         );
     }
 
+    pub fn set_uniform_4fv(
+        &self,
+        program: &ShaderProgram,
+        name: &str,
+        value: &[f32; 4],
+    ) -> Result<(), JsValue> {
+        let location = self
+            .context
+            .get_uniform_location(&program.program, name)
+            .ok_or_else(|| JsValue::from_str(&format!("Uniform '{}' not found", name)))?;
+        self.context
+            .uniform4fv_with_f32_array(Some(&location), value);
+        Ok(())
+    }
+
     pub fn draw_obj<T: DrawableObject, S: Camera>(
         &self,
         obj: &T,
         camera: &S,
-        program_name: &str,
+        program: ShaderProgram,
     ) -> Result<(), JsValue> {
-        let program = self.use_program(program_name)?;
-        self.sync_camera(camera, program)?;
-        obj.draw(self, program)?;
+        self.context.use_program(Some(&program.program));
+        self.sync_camera(camera, &program.program)?;
+        obj.draw(self, &program.program)?;
         Ok(())
     }
 }

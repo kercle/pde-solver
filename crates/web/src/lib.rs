@@ -52,7 +52,7 @@ impl TestScene {
         renderer.draw_obj(
             &TriangleBuffer::from_slice(&vertices).with_wireframe(),
             &self.camera,
-            "plot3d",
+            renderer.use_program("plot3d")?,
         )
     }
 
@@ -73,10 +73,13 @@ impl TestScene {
             ]);
         }
 
+        let program = renderer.use_program("plot3d")?;
+        program.set_float("zLow", -0.6);
+        program.set_float("zHigh", 0.6);
         renderer.draw_obj(
             &TriangleBuffer::from_slice(&vertices).with_wireframe(),
             &self.camera,
-            "plot3d",
+            program,
         )
     }
 
@@ -114,7 +117,9 @@ impl TestScene {
             Vec3::new(xbounds.1, zbounds.0, ybounds.0), //
         ];
 
-        renderer.draw_obj(&LineBuffer::from_slice(&vertices), &self.camera, "shader")
+        let program = renderer.use_program("shader")?;
+        program.set_color("color", 0.0, 0.0, 0.0, 1.0);
+        renderer.draw_obj(&LineBuffer::from_slice(&vertices), &self.camera, program)
     }
 
     fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {

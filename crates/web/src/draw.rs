@@ -164,12 +164,6 @@ impl DrawableObject for LineBuffer {
         );
         ctx.enable_vertex_attrib_array(position_attribute_location as u32);
 
-        let uniform_color_location = ctx.get_uniform_location(program, "color");
-        ctx.uniform4fv_with_f32_array(
-            uniform_color_location.as_ref(),
-            &[0.0, 0.0, 0.0, 1.0],
-        );
-
         ctx.draw_arrays(WebGl2RenderingContext::LINES, 0, self.vertices.len() as i32);
 
         Ok(())
