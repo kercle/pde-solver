@@ -1,8 +1,25 @@
-// For more comments about what's going on here, check out the `hello_world`
-// example.
 import './index.css';
+import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Zero.woff';
+import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Main-Regular.woff';
+import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Math-Italic.woff';
+
+
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']]
+  },
+  chtml: {
+    fontURL: '/fonts'
+  }
+};
 
 import('./pkg').then(wasm => {
+  import('mathjax/es5/tex-mml-chtml.js').then(() => {
+    window.MathJax.startup.promise.then(() => {
+      window.MathJax.typesetPromise();
+    });
+  });
+
   let canvas = document.getElementById('canvas');
   // canvas.width = window.innerWidth;
   canvas.width = canvas.clientWidth;
@@ -14,12 +31,8 @@ import('./pkg').then(wasm => {
   wasm.draw_scene(renderer, scene);
 
   window.addEventListener('resize', () => {
-    // canvas.width = window.innerWidth;
-    // canvas.height = 800; // Fixed height for simplicity
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
-
-    console.log(`Resizing canvas to ${canvas.clientWidth}x${canvas.clientHeight}`);
 
     wasm.resize_viewport(renderer, scene, canvas.clientWidth, canvas.clientHeight);
   });
