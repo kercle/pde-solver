@@ -4,12 +4,12 @@ use crate::{camera::Camera, draw::DrawableObject};
 use wasm_bindgen::prelude::*;
 use web_sys::{WebGl2RenderingContext, WebGlProgram, WebGlShader};
 
-pub struct ShaderProgram<'a> {
+pub struct Shader<'a> {
     program: &'a WebGlProgram,
     context: &'a WebGl2RenderingContext,
 }
 
-impl ShaderProgram<'_> {
+impl Shader<'_> {
     pub fn set_color(&self, name: &str, red: f32, green: f32, blue: f32, alpha: f32) {
         let uniform_color_location = self.context.get_uniform_location(self.program, name);
         self.context
@@ -26,7 +26,7 @@ impl ShaderProgram<'_> {
 #[wasm_bindgen]
 pub struct Renderer {
     context: WebGl2RenderingContext,
-    programs: HashMap<String, WebGlProgram>,
+    shaders: HashMap<String, WebGlProgram>,
 }
 
 impl Renderer {
@@ -45,16 +45,16 @@ impl Renderer {
 
         let mut ret = Self {
             context,
-            programs: HashMap::new(),
+            shaders: HashMap::new(),
         };
 
-        ret.load_program(
+        ret.load_shader(
             "shader",
             include_str!("shaders/shader.vert"),
             include_str!("shaders/shader.frag"),
         )?;
 
-        ret.load_program(
+        ret.load_shader(
             "plot3d",
             include_str!("shaders/plot3d.vert"),
             include_str!("shaders/plot3d.frag"),
@@ -63,7 +63,7 @@ impl Renderer {
         Ok(ret)
     }
 
-    pub fn load_program(
+    pub fn load_shader(
         &mut self,
         name: &str,
         vert_src: &str,
@@ -82,16 +82,15 @@ impl Renderer {
         )?;
 
         let program = link_program(&self.context, &vert_shader, &frag_shader)?;
-        self.programs.insert(name.to_string(), program);
-        // context.use_program(Some(&program));
+        self.shaders.insert(name.to_string(), program);
 
         Ok(())
     }
 
-    pub fn use_program(&self, name: &str) -> Result<ShaderProgram, JsValue> {
-        if let Some(program) = self.programs.get(name) {
+    pub fn use_shader(&self, name: &str) -> Result<Shader, JsValue> {
+        if let Some(program) = self.shaders.get(name) {
             self.context.use_program(Some(program));
-            Ok(ShaderProgram {
+            Ok(Shader {
                 program,
                 context: &self.context,
             })
@@ -141,13 +140,13 @@ impl Renderer {
 
     pub fn set_uniform_4fv(
         &self,
-        program: &ShaderProgram,
+        shader: &Shader,
         name: &str,
         value: &[f32; 4],
     ) -> Result<(), JsValue> {
         let location = self
             .context
-            .get_uniform_location(&program.program, name)
+            .get_uniform_location(shader.program, name)
             .ok_or_else(|| JsValue::from_str(&format!("Uniform '{}' not found", name)))?;
         self.context
             .uniform4fv_with_f32_array(Some(&location), value);
@@ -158,11 +157,11 @@ impl Renderer {
         &self,
         obj: &T,
         camera: &S,
-        program: ShaderProgram,
+        shader: Shader,
     ) -> Result<(), JsValue> {
-        self.context.use_program(Some(&program.program));
-        self.sync_camera(camera, &program.program)?;
-        obj.draw(self, &program.program)?;
+        self.context.use_program(Some(shader.program));
+        self.sync_camera(camera, shader.program)?;
+        obj.draw(self, shader.program)?;
         Ok(())
     }
 }
