@@ -1,4 +1,4 @@
-use math::linalg::{Mat4, Vec3};
+use math::linalg::{Mat3, Mat4, Vec3};
 
 pub trait Camera {
     fn get_model_view_matrix(&self) -> Mat4<f32>;
@@ -55,6 +55,19 @@ impl LookAtTargetCamera {
 
     pub fn set_height(&mut self, height: f32) {
         self.height = height;
+    }
+
+    pub fn rotate(&mut self, horizontal_angle: f32, vertical_angle: f32) {
+        let target = self.get_target();
+        let delta_pos = self.get_position() - target;
+
+        let right = delta_pos.cross(&Vec3::unit_y()).unit_vector();
+
+        let new_delta_pos = Mat3::rotation_y(horizontal_angle)
+            * Mat3::from_axis_angle(&right, vertical_angle)
+            * delta_pos;
+
+        self.set_position(target + new_delta_pos);
     }
 }
 

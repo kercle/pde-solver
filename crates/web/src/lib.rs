@@ -5,7 +5,7 @@ use std::f64::consts;
 
 use camera::LookAtTargetCamera;
 use math::{
-    linalg::{Mat3, Vec2, Vec3},
+    linalg::{Vec2, Vec3},
     mesh::{Triangle, TriangleMesh},
 };
 use numpde::d2::PoissonProblem;
@@ -240,16 +240,7 @@ pub fn rotate_camera(
     horizontal_angle: f32,
     vertical_angle: f32,
 ) -> Result<(), JsValue> {
-    let target = scene.camera.get_target();
-    let delta_pos = scene.camera.get_position() - target;
-
-    let right = delta_pos.cross(&Vec3::unit_y()).unit_vector();
-
-    let new_delta_pos = Mat3::rotation_y(horizontal_angle)
-        * Mat3::from_axis_angle(&right, vertical_angle)
-        * delta_pos;
-
-    scene.camera.set_position(target + new_delta_pos);
+    scene.camera.rotate(horizontal_angle, vertical_angle);
     renderer.draw_scene(scene)?;
 
     Ok(())
