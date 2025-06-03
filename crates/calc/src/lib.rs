@@ -1,3 +1,6 @@
+pub mod parser;
+pub mod program;
+
 use std::f64::consts;
 
 use math::linalg::Vec2;
