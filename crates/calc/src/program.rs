@@ -18,6 +18,7 @@ pub enum Instruction {
     Div,
     Pow,
     ReadVariable,
+    EvalFunction(u32),
 }
 
 #[derive(Debug, Clone)]
@@ -83,7 +84,7 @@ impl Program {
 
                 let result = match (a, b) {
                     (Value::Scalar(x), Value::Scalar(y)) => {
-                        Value::Scalar(Self::binary_numeric_op(x, y, &instruction))
+                        Value::Scalar(Self::binary_numeric_op(x, y, instruction))
                     }
                     _ => return Err("Type mismatch for addition".to_string()),
                 };
@@ -103,6 +104,9 @@ impl Program {
                 } else {
                     Err("Expected an identifier on the stack".to_string())
                 }
+            }
+            Instruction::EvalFunction(_) => {
+                unimplemented!("Function evaluation not implemented yet");
             }
         }
     }

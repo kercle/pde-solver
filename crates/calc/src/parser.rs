@@ -1,7 +1,4 @@
-use crate::{
-    parser,
-    program::{Instruction, Program},
-};
+use crate::program::{Instruction, Program};
 
 #[derive(Debug, Clone)]
 struct ParserState<'a> {
@@ -41,7 +38,7 @@ impl<'a> ParserState<'a> {
     }
 
     fn consume_digit(&mut self) -> bool {
-        self.consume_pattern(|c| c.is_digit(10))
+        self.consume_pattern(|c| c.is_ascii_digit())
     }
 
     fn consume_letter(&mut self) -> bool {
@@ -116,7 +113,7 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
     true
 }
 
-fn match_identifier<'a>(
+fn match_identifier(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> bool {
@@ -138,17 +135,58 @@ fn match_identifier<'a>(
 }
 
 fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruction>) -> bool {
+    // <atom> ::= <number>
+    //    | "(" <expression> ")"
+    //    | <identifier>
+    //    | <identifier> "(" ")"
+    //    | <identifier> "(" <expression> { "," <expression> }* ")"
+
     if match_number(parser_state, instructions) {
         return true; // Successfully matched a number
     }
 
-    if parser_state.consume_char('(') {
-        if match_expression(parser_state, instructions) {
-            return parser_state.consume_char(')');
+    if parser_state.consume_char('(') && match_expression(parser_state, instructions) {
+        return parser_state.consume_char(')');
+    }
+
+    let mut new_parser_state = parser_state.clone();
+
+    if !match_identifier(&mut new_parser_state, instructions) {
+        return false;
+    }
+
+    if !new_parser_state.consume_char('(') {
+        instructions.push(Instruction::ReadVariable);
+        parser_state.update_from(&new_parser_state);
+        return true;
+    }
+
+    if !match_expression(&mut new_parser_state, instructions) {
+        if !new_parser_state.consume_char(')') {
+            return false;
+        }
+
+        instructions.push(Instruction::EvalFunction(0));
+        parser_state.update_from(&new_parser_state);
+        return true;
+    }
+
+    let mut arg_count = 1;
+    while new_parser_state.consume_char(',') {
+        arg_count += 1;
+
+        if !match_expression(&mut new_parser_state, instructions) {
+            return false; // Failed to match function argument
         }
     }
 
-    false
+    if !new_parser_state.consume_char(')') {
+        return false; // Function call must end with ')'
+    }
+
+    instructions.push(Instruction::EvalFunction(arg_count));
+    parser_state.update_from(&new_parser_state);
+    true
 }
 
 fn match_binary_operators(
@@ -327,8 +365,6 @@ mod tests {
         let input = "7 * 2^3 + 4";
         let program = parse_expression(input).unwrap();
 
-        dbg!(&program);
-
         let result = program.evaluate().unwrap();
 
         if let Value::Scalar(value) = result {
@@ -364,5 +400,13 @@ mod tests {
         } else {
             panic!("Expected an integer result, got {:?}", result);
         }
+    }
+
+    #[test]
+    fn test_parse_expression_with_function_call() {
+        let input = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)";
+        let program = parse_expression(input).unwrap();
+
+        dbg!(&program);
     }
 }
