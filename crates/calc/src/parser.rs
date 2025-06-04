@@ -87,10 +87,12 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
 
     let mut new_parser_state = parser_state.clone();
 
-    while new_parser_state.consume_digit() {}
+    let mut found_digit = false;
+    while new_parser_state.consume_digit() {
+        found_digit = true;
+    }
 
-    if new_parser_state.pos == parser_state.pos {
-        // No digits found
+    if !found_digit {
         return false;
     }
 
