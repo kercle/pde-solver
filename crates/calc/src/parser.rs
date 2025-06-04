@@ -1,22 +1,14 @@
-use crate::{
-    parser,
-    program::{Instruction, Program},
-};
+use crate::program::{Instruction, Program};
 
 #[derive(Debug, Clone)]
 struct ParserState<'a> {
     pos: usize,
     data: &'a [char],
-    errors: Vec<String>,
 }
 
 impl<'a> ParserState<'a> {
     fn new(data: &'a [char]) -> ParserState<'a> {
-        ParserState {
-            pos: 0,
-            data,
-            errors: Vec::new(),
-        }
+        ParserState { pos: 0, data }
     }
 
     fn advance(&mut self, count: usize) {
@@ -253,7 +245,7 @@ fn match_signed_power(
             instructions.push(Instruction::InvertSign);
         }
 
-        return Ok(()); // Successfully matched a negative atom
+        return Ok(());
     }
 
     match_power(parser_state, instructions)
@@ -535,5 +527,37 @@ mod tests {
         } else {
             panic!("Expected an integer result, got {:?}", result);
         }
+    }
+
+    #[test]
+    fn test_invalid_expression_missing_closing_parenthesis() {
+        let input = "3 + (5 - 2";
+        let result: Result<Program, String> = parse_expression(input);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Expected closing parenthesis"));
+    }
+
+    #[test]
+    fn test_invalid_expression_unexpected_character() {
+        let input = "3 + 5 * @ 2";
+        let result = parse_expression(input);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Expected an number, a nested expression, or an identifier"));
+    }
+
+    #[test]
+    fn test_invalid_expression_missing_operator() {
+        let input = "3 + 5 2";
+        let result = parse_expression(input);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unexpected characters after expression"));
+    }
+
+    #[test]
+    fn test_invalid_expression_missing_number_after_exponent() {
+        let input = "2^";
+        let result = parse_expression(input);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Expected an number, a nested expression, or an identifier"));
     }
 }
