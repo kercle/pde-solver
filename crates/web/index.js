@@ -9,7 +9,7 @@ window.MathJax = {
     inlineMath: [['$', '$'], ['\\(', '\\)']]
   },
   chtml: {
-    fontURL: '/fonts'
+    fontURL: 'fonts'
   }
 };
 
