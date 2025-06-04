@@ -226,21 +226,24 @@ fn parse_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
 fn parse_signed_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <signed_power> ::= { "+" | "-" }* power
 
-    let c = state.consume_pattern(|c| matches!(c, '+' | '-'), true);
-    if c == Some('+') || c == Some('-') {
-        let ast = parse_signed_power(state)?;
+    let mut has_sign = false;
 
-        if c == Some('-') {
-            return Ok(AstNode::UnaryOp {
-                op: UnaryOp::Negate,
-                expr: Box::new(ast),
-            });
-        } else {
-            return Ok(ast);
+    while let Some(sign) = state.consume_pattern(|c| matches!(c, '+' | '-'), true) {
+        if sign == '-' {
+            has_sign = !has_sign; // Toggle sign
         }
     }
 
-    parse_power(state)
+    let ast = parse_power(state)?;
+
+    if has_sign {
+        Ok(AstNode::UnaryOp {
+            op: UnaryOp::Negate,
+            expr: Box::new(ast),
+        })
+    } else {
+        Ok(ast)
+    }
 }
 
 fn parse_product(state: &mut ParserState<'_>) -> Result<AstNode, String> {

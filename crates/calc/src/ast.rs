@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn test_ast_to_latex_with_parenthesis() {
         let ast = parse("(2 + 3) * 6").unwrap();
-        assert_eq!(ast.to_latex(), "\\left(2 + 3\\right) \\cdot 6");
+        assert_eq!(ast.to_latex(), "\\left(2 + 3\\right) 6");
     }
 
     #[test]
@@ -260,7 +260,7 @@ mod tests {
         let ast = parse("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
         assert_eq!(
             ast.to_latex(),
-            "\\frac{5 \\cdot \\pi^{2}}{4} \\cdot \\operatorname{cos}\\left(\\frac{\\pi \\cdot x}{2}\\right) \\cdot \\operatorname{sin}\\left(\\frac{\\pi \\cdot y}{2}\\right)"
+            "\\frac{5 \\pi^{2}}{4} \\cos\\left(\\frac{\\pi x}{2}\\right) \\sin\\left(\\frac{\\pi y}{2}\\right)"
         );
     }
 }
