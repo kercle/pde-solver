@@ -121,7 +121,7 @@ impl AstNode {
                 };
 
                 if parent_precedence > op.precedence() {
-                    format!("({})", sub_tree_disp)
+                    format!("\\left({}\\right)", sub_tree_disp)
                 } else {
                     sub_tree_disp
                 }
@@ -133,7 +133,11 @@ impl AstNode {
                     args_disp.push(Self::ast_to_latex(arg, 0));
                 }
 
-                format!("\\operatorname{{{}}}({})", name, args_disp.join(", "))
+                format!(
+                    "\\operatorname{{{}}}\\left({}\\right)",
+                    name,
+                    args_disp.join(", ")
+                )
             }
         }
     }
@@ -209,7 +213,7 @@ mod tests {
     #[test]
     fn test_ast_to_latex_with_parenthesis() {
         let ast = parse("(2 + 3) * 6").unwrap();
-        assert_eq!(ast.to_latex(), "(2 + 3) \\cdot 6");
+        assert_eq!(ast.to_latex(), "\\left(2 + 3\\right) \\cdot 6");
     }
 
     #[test]
@@ -229,7 +233,7 @@ mod tests {
         let ast = parse("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
         assert_eq!(
             ast.to_latex(),
-            "\\frac{5 \\cdot \\pi^{2}}{4} \\cdot \\operatorname{cos}(\\frac{\\pi \\cdot x}{2}) \\cdot \\operatorname{sin}(\\frac{\\pi \\cdot y}{2})"
+            "\\frac{5 \\cdot \\pi^{2}}{4} \\cdot \\operatorname{cos}\\left(\\frac{\\pi \\cdot x}{2}\\right) \\cdot \\operatorname{sin}\\left(\\frac{\\pi \\cdot y}{2}\\right)"
         );
     }
 }

@@ -2,6 +2,9 @@ mod camera;
 mod draw;
 mod renderer;
 
+use std::collections::HashMap;
+
+use calc::{parser, program::Program};
 use camera::LookAtTargetCamera;
 use draw::{LineBuffer, TriangleBuffer};
 use math::{
@@ -13,12 +16,53 @@ use wasm_bindgen::prelude::*;
 
 use renderer::Renderer;
 
+type SourceFn2d = Box<dyn Fn(Vec2<f64>) -> f64>;
+
+struct SourceFunction {
+    program: Program,
+    input_string: String,
+    latex_representation: String,
+}
+
+impl SourceFunction {
+    fn new(source: &str) -> Result<Self, String> {
+        let ast = parser::parse(source)?;
+        let program = ast.build_program(&HashMap::from([
+            ("pi".to_string(), std::f64::consts::PI),
+            ("e".to_string(), std::f64::consts::E),
+        ]));
+
+        Ok(Self {
+            program,
+            input_string: source.to_string(),
+            latex_representation: ast.to_latex(),
+        })
+    }
+
+    fn callable(&self) -> SourceFn2d {
+        let program = self.program.clone();
+
+        Box::new(move |p: Vec2<f64>| {
+            let result = program
+                .clone()
+                .with_variables(&[("x", p.x.into()), ("y", p.y.into())])
+                .evaluate();
+
+            if let Ok(result) = result {
+                result.into()
+            } else {
+                f64::NAN
+            }
+        })
+    }
+}
+
 #[wasm_bindgen]
 pub struct TestScene {
     camera: LookAtTargetCamera,
 
     mesh: TriangleMesh<Vec2<f64>>,
-    source_function: String,
+    source_function: SourceFunction,
     solution: Vec<f64>,
 
     pub red: f64,
@@ -172,11 +216,8 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         &numpde::reference_data::femp1_poisson::meshes::E4,
     );
 
-    let source_function = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)".to_string();
-    let poisson_problem =
-        PoissonProblem::new(mesh.clone(), calc::parse(&source_function).unwrap(), |_| {
-            0.0
-        });
+    let source_function = SourceFunction::new("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
+    let poisson_problem = PoissonProblem::new(mesh.clone(), source_function.callable(), |_| 0.0);
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
@@ -292,11 +333,8 @@ pub fn render_with_mesh(
         _ => return Err(JsValue::from_str("Unknown mesh type")),
     };
 
-    let poisson_problem = PoissonProblem::new(
-        mesh.clone(),
-        calc::parse(&scene.source_function).unwrap(),
-        |_| 0.0,
-    );
+    let poisson_problem =
+        PoissonProblem::new(mesh.clone(), scene.source_function.callable(), |_| 0.0);
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
     scene.mesh = mesh;
@@ -311,22 +349,21 @@ pub fn render_with_source_function(
     scene: &mut TestScene,
     source_function: String,
 ) -> Result<String, JsValue> {
-    if scene.source_function == source_function {
-        return Ok(calc::render(&source_function).unwrap());
+    if scene.source_function.input_string == source_function {
+        return Ok(scene.source_function.latex_representation.clone());
     }
 
-    scene.source_function = source_function.clone();
+    scene.source_function =
+        SourceFunction::new(&source_function).map_err(|e| JsValue::from_str(&format!("{}", e)))?;
 
-    let poisson_problem = PoissonProblem::new(
-        scene.mesh.clone(),
-        calc::parse(&scene.source_function)?,
-        |_| 0.0,
-    );
+    let poisson_problem =
+        PoissonProblem::new(scene.mesh.clone(), scene.source_function.callable(), |_| {
+            0.0
+        });
     let solution = poisson_problem.solve(1.0e-6, 1000)?;
 
     scene.solution = solution.as_slice().to_vec();
-
     scene.draw(renderer)?;
 
-    Ok(calc::render(&source_function).unwrap())
+    Ok(scene.source_function.latex_representation.clone())
 }
