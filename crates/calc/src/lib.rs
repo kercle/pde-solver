@@ -1,5 +1,6 @@
 pub mod parser;
 pub mod program;
+pub mod ast;
 
 use math::linalg::Vec2;
 use num_traits::Float;

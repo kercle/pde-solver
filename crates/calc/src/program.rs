@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use crate::ast::AstNode;
+
 pub type ScalarType = f64;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,10 +28,11 @@ pub enum Instruction {
 pub struct Program {
     named_values: std::collections::HashMap<String, f64>,
     instructions: Vec<Instruction>,
+    ast: AstNode,
 }
 
 impl Program {
-    pub fn new(instruction: &[Instruction]) -> Self {
+    pub fn new(instruction: &[Instruction], ast: AstNode) -> Self {
         let named_values = HashMap::from([
             ("pi".to_string(), std::f64::consts::PI),
             ("e".to_string(), std::f64::consts::E),
@@ -38,6 +41,7 @@ impl Program {
         Program {
             named_values,
             instructions: instruction.to_vec(),
+            ast,
         }
     }
 
@@ -159,6 +163,10 @@ impl Program {
         }
     }
 
+    pub fn ast(&self) -> &AstNode {
+        &self.ast
+    }
+
     pub fn optimize(&mut self) {}
 
     pub fn evaluate(&self) -> Result<Value, String> {
@@ -187,19 +195,22 @@ mod tests {
             Instruction::PushScalar(3.0),
             Instruction::Add,
         ];
-        let program = Program::new(&instructions);
+        let program = Program::new(&instructions, AstNode::Number(0.0));
         let result = program.evaluate().unwrap();
         assert_eq!(result, Value::Scalar(8.0));
     }
 
     #[test]
     fn test_program_with_named_value() {
-        let mut program = Program::new(&[
-            Instruction::PushIdentifier("x".to_string()),
-            Instruction::ReadNamedValue,
-            Instruction::PushScalar(2.0),
-            Instruction::Add,
-        ]);
+        let mut program = Program::new(
+            &[
+                Instruction::PushIdentifier("x".to_string()),
+                Instruction::ReadNamedValue,
+                Instruction::PushScalar(2.0),
+                Instruction::Add,
+            ],
+            AstNode::Number(0.0),
+        );
         program.set_named_value("x", 3.0);
         let result = program.evaluate().unwrap();
         assert_eq!(result, Value::Scalar(5.0));

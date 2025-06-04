@@ -1,6 +1,9 @@
 use std::{iter::Peekable, str::CharIndices};
 
-use crate::program::{Instruction, Program};
+use crate::{
+    ast::{AstNode, BinaryOp, UnaryOp},
+    program::{Instruction, Program},
+};
 
 #[derive(Debug)]
 struct ParserState<'a> {
@@ -80,7 +83,7 @@ impl<'a> ParserState<'a> {
 fn parse_number(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <digit>+ ("." <digit>*)? ( "e" ["+"|"-"] <digit>+ )?
 
     let mut matched_string = String::new();
@@ -128,14 +131,16 @@ fn parse_number(
         return Err(format!("Failed to parse number: {}", matched_string));
     }
 
-    instructions.push(Instruction::PushScalar(parsed_value.unwrap()));
-    Ok(())
+    let parsed_value = parsed_value.unwrap();
+    instructions.push(Instruction::PushScalar(parsed_value));
+
+    Ok(AstNode::Number(parsed_value))
 }
 
 fn parse_identifier(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     // <identifier> ::= <letter> { <letter> | <digit> }*
 
     let mut matched_string = String::new();
@@ -150,66 +155,66 @@ fn parse_identifier(
         matched_string.push(c);
     }
 
-    instructions.push(Instruction::PushIdentifier(matched_string));
-    Ok(())
+    instructions.push(Instruction::PushIdentifier(matched_string.clone()));
+    Ok(matched_string)
 }
 
 fn parse_named_value_or_function_call(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <named_value_or_function_call> ::= <identifier>
     //    | <identifier> "(" ")"
     //    | <identifier> "(" <expression> { "," <expression> }* ")"
 
-    if parse_identifier(state, instructions).is_err() {
-        return Err("Expected an number, a nested expression, or an identifier".to_string());
-    }
+    let identifier = parse_identifier(state, instructions)?;
 
     if state.consume_char('(', true).is_none() {
         instructions.push(Instruction::ReadNamedValue);
-        return Ok(());
+        return Ok(AstNode::NamedValue(identifier));
     }
 
     if state.consume_char(')', true).is_some() {
         instructions.push(Instruction::EvalFunction(0));
-        return Ok(()); // Function call with no arguments
+        return Ok(AstNode::FunctionCall {
+            name: identifier,
+            args: Vec::new(),
+        });
     }
 
-    parse_expression(state, instructions)?;
-
-    let mut arg_count = 1;
+    let mut args = vec![parse_expression(state, instructions)?];
     loop {
         if state.consume_char(',', true).is_none() {
             break; // No more arguments
         }
 
-        arg_count += 1;
-
-        parse_expression(state, instructions)?;
+        args.push(parse_expression(state, instructions)?);
     }
 
     if state.consume_char(')', true).is_none() {
         return Err("Expected closing parenthesis ')'".to_string());
     }
 
-    instructions.push(Instruction::EvalFunction(arg_count));
-    Ok(())
+    instructions.push(Instruction::EvalFunction(args.len()));
+    Ok(AstNode::FunctionCall {
+        name: identifier,
+        args,
+    })
 }
 
 fn parse_atom(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <atom> ::= <number>
     //    | "(" <expression> ")"
     //    | <named_value_or_function_call>
 
     if state.consume_char('(', true).is_some() {
-        parse_expression(state, instructions)?;
+        let expr = parse_expression(state, instructions)?;
 
         if state.consume_char(')', true).is_some() {
-            return Ok(());
+            return Ok(expr);
         } else {
             return Err("Expected closing parenthesis ')'".to_string());
         }
@@ -229,34 +234,42 @@ fn parse_atom(
 fn parse_power(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <power> ::= <atom> { "^" <power> }*
 
-    parse_atom(state, instructions)?;
+    let mut result = parse_atom(state, instructions)?;
 
     if state.consume_char('^', true).is_some() {
-        parse_power(state, instructions)?;
+        result = AstNode::BinaryOp {
+            op: BinaryOp::Pow,
+            lhs: Box::new(result),
+            rhs: Box::new(parse_power(state, instructions)?),
+        };
         instructions.push(Instruction::Pow);
     }
 
-    Ok(())
+    Ok(result)
 }
 
 fn parse_signed_power(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <signed_power> ::= { "+" | "-" }* power
 
     let c = state.consume_pattern(|c| c == '+' || c == '-', true);
     if c == Some('+') || c == Some('-') {
-        parse_signed_power(state, instructions)?;
+        let ast = parse_signed_power(state, instructions)?;
 
         if c == Some('-') {
             instructions.push(Instruction::InvertSign);
+            return Ok(AstNode::UnaryOp {
+                op: UnaryOp::Negate,
+                expr: Box::new(ast),
+            });
+        } else {
+            return Ok(ast);
         }
-
-        return Ok(());
     }
 
     parse_power(state, instructions)
@@ -265,10 +278,10 @@ fn parse_signed_power(
 fn parse_product(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <product> ::= <match_signed_power> { ("*"|"/") <match_signed_power> }*
 
-    parse_signed_power(state, instructions)?;
+    let mut result = parse_signed_power(state, instructions)?;
 
     loop {
         let c = state.consume_pattern(|c| c == '*' || c == '/', true);
@@ -276,7 +289,15 @@ fn parse_product(
             break; // No more operators
         }
 
-        parse_signed_power(state, instructions)?;
+        result = AstNode::BinaryOp {
+            op: match c {
+                Some('*') => BinaryOp::Mul,
+                Some('/') => BinaryOp::Div,
+                _ => unreachable!(),
+            },
+            lhs: Box::new(result),
+            rhs: Box::new(parse_signed_power(state, instructions)?),
+        };
 
         instructions.push(match c {
             Some('*') => Instruction::Mul,
@@ -285,16 +306,16 @@ fn parse_product(
         });
     }
 
-    Ok(())
+    Ok(result)
 }
 
 fn parse_sum(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <sum> ::= <product> { ("+"|"-") <product> }*
 
-    parse_product(state, instructions)?;
+    let mut result = parse_product(state, instructions)?;
 
     loop {
         let op = state.consume_pattern(|c| c == '+' || c == '-', true);
@@ -302,7 +323,15 @@ fn parse_sum(
             break; // No more operators
         }
 
-        parse_product(state, instructions)?;
+        result = AstNode::BinaryOp {
+            op: match op {
+                Some('+') => BinaryOp::Mul,
+                Some('-') => BinaryOp::Div,
+                _ => unreachable!(),
+            },
+            lhs: Box::new(result),
+            rhs: Box::new(parse_product(state, instructions)?),
+        };
 
         instructions.push(match op {
             Some('+') => Instruction::Add,
@@ -311,13 +340,13 @@ fn parse_sum(
         });
     }
 
-    Ok(())
+    Ok(result)
 }
 
 fn parse_expression(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
-) -> Result<(), String> {
+) -> Result<AstNode, String> {
     // <expression> ::= <sum>
 
     parse_sum(state, instructions)
@@ -325,23 +354,24 @@ fn parse_expression(
 
 pub fn parse(input: &str) -> Result<Program, String> {
     let mut instructions = Vec::new();
-    let mut state = ParserState::new(&input);
 
-    if let Err(err) = parse_expression(&mut state, &mut instructions) {
+    let mut state = ParserState::new(&input);
+    let ast = parse_expression(&mut state, &mut instructions);
+
+    if ast.is_ok() && !state.is_at_end() {
         return Err(format!(
+            "Error at position {}: Unexpected characters after expression",
+            state.cursor_pos().unwrap_or(input.len())
+        ));
+    }
+
+    match ast {
+        Ok(ast) => Ok(Program::new(&instructions, ast)),
+        Err(err) => Err(format!(
             "Error at position {}: {}",
             state.cursor_pos().unwrap_or(input.len()),
             err
-        ));
-    } else {
-        if state.is_at_end() {
-            Ok(Program::new(&instructions))
-        } else {
-            return Err(format!(
-                "Error at position {}: Unexpected characters after expression",
-                state.cursor_pos().unwrap_or(input.len())
-            ));
-        }
+        )),
     }
 }
 
@@ -526,7 +556,10 @@ mod tests {
     fn test_underscores_in_identifiers() {
         let input = "a_b";
         let program = parse(input);
-        assert!(program.is_ok(), "Failed to parse identifier with underscore");
+        assert!(
+            program.is_ok(),
+            "Failed to parse identifier with underscore"
+        );
     }
 
     #[test]
@@ -577,7 +610,6 @@ mod tests {
     fn test_invalid_expression_missing_operator() {
         let input = "3 + 5 2";
         let result = parse(input);
-        dbg!(&result);
         assert!(result.is_err());
         assert!(
             result
