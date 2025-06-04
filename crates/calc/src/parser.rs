@@ -48,12 +48,12 @@ impl<'a> ParserState<'a> {
         self.consume_pattern(|c| c.is_ascii_digit(), skip_whitespaces)
     }
 
-    fn consume_letter(&mut self, skip_whitespaces: bool) -> Option<char> {
-        self.consume_pattern(|c| c.is_alphabetic(), skip_whitespaces)
+    fn consume_letter_or_underscore(&mut self, skip_whitespaces: bool) -> Option<char> {
+        self.consume_pattern(|c| c.is_alphabetic() || c == '_', skip_whitespaces)
     }
 
-    fn consume_alphanumeric(&mut self, skip_whitespaces: bool) -> Option<char> {
-        self.consume_pattern(|c| c.is_alphanumeric(), skip_whitespaces)
+    fn consume_alphanumeric_or_underscore(&mut self, skip_whitespaces: bool) -> Option<char> {
+        self.consume_pattern(|c| c.is_alphanumeric() || c == '_', skip_whitespaces)
     }
 
     fn consume_whitespaces(&mut self) {
@@ -140,13 +140,13 @@ fn parse_identifier(
 
     let mut matched_string = String::new();
 
-    if let Some(c) = state.consume_letter(true) {
+    if let Some(c) = state.consume_letter_or_underscore(true) {
         matched_string.push(c);
     } else {
         return Err("Expected a letter to start an identifier".to_string());
     }
 
-    while let Some(c) = state.consume_alphanumeric(false) {
+    while let Some(c) = state.consume_alphanumeric_or_underscore(false) {
         matched_string.push(c);
     }
 
@@ -523,6 +523,13 @@ mod tests {
     }
 
     #[test]
+    fn test_underscores_in_identifiers() {
+        let input = "a_b";
+        let program = parse(input);
+        assert!(program.is_ok(), "Failed to parse identifier with underscore");
+    }
+
+    #[test]
     fn test_right_associativity_of_power() {
         let input = "2 ^ 3 ^ 2";
         let program = parse(input).unwrap();
@@ -563,11 +570,7 @@ mod tests {
         let input = "3 + 5 * @ 2";
         let result = parse(input);
         assert!(result.is_err());
-        assert!(
-            result
-                .unwrap_err()
-                .contains("Expected a digit")
-        );
+        assert!(result.unwrap_err().contains("Expected a digit"));
     }
 
     #[test]
