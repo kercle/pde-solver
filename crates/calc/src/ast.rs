@@ -68,6 +68,76 @@ pub enum AstNode {
 }
 
 impl AstNode {
+    fn fancy_name(name: &str) -> String {
+        match name {
+            "alpha" => "\\alpha".to_string(),
+            "beta" => "\\beta".to_string(),
+            "gamma" => "\\gamma".to_string(),
+            "delta" => "\\delta".to_string(),
+            "epsilon" => "\\epsilon".to_string(),
+            "zeta" => "\\zeta".to_string(),
+            "eta" => "\\eta".to_string(),
+            "theta" => "\\theta".to_string(),
+            "iota" => "\\iota".to_string(),
+            "kappa" => "\\kappa".to_string(),
+            "lambda" => "\\lambda".to_string(),
+            "mu" => "\\mu".to_string(),
+            "nu" => "\\nu".to_string(),
+            "xi" => "\\xi".to_string(),
+            "omicron" => "\\omicron".to_string(),
+            "pi" => "\\pi".to_string(),
+            "rho" => "\\rho".to_string(),
+            "sigma" => "\\sigma".to_string(),
+            "tau" => "\\tau".to_string(),
+            "upsilon" => "\\upsilon".to_string(),
+            "phi" => "\\phi".to_string(),
+            "chi" => "\\chi".to_string(),
+            "psi" => "\\psi".to_string(),
+            "omega" => "\\omega".to_string(),
+            _ => name.to_string(),
+        }
+    }
+
+    fn ast_to_latex(ast: &AstNode, parent_precedence: u8) -> String {
+        match ast {
+            AstNode::Number(value) => value.to_string(),
+            AstNode::NamedValue(name) => Self::fancy_name(name),
+            AstNode::UnaryOp { op, expr } => {
+                let expr_str = Self::ast_to_latex(expr, op.precedence());
+                match op {
+                    UnaryOp::Negate => format!("-{}", expr_str),
+                }
+            }
+            AstNode::BinaryOp { op, lhs, rhs } => {
+                let lhs_str = Self::ast_to_latex(lhs, op.precedence());
+                let rhs_str = Self::ast_to_latex(rhs, op.precedence());
+
+                let sub_tree_disp = match op {
+                    BinaryOp::Add => format!("{} + {}", lhs_str, rhs_str),
+                    BinaryOp::Sub => format!("{} - {}", lhs_str, rhs_str),
+                    BinaryOp::Mul => format!("{} \\cdot {}", lhs_str, rhs_str),
+                    BinaryOp::Div => format!("\\frac{{{}}}{{{}}}", lhs_str, rhs_str),
+                    BinaryOp::Pow => format!("{}^{{{}}}", lhs_str, rhs_str),
+                };
+
+                if parent_precedence > op.precedence() {
+                    format!("({})", sub_tree_disp)
+                } else {
+                    sub_tree_disp
+                }
+            }
+            AstNode::FunctionCall { name, args } => {
+                let mut args_disp = Vec::new();
+
+                for arg in args {
+                    args_disp.push(Self::ast_to_latex(arg, 0));
+                }
+
+                format!("\\operatorname{{{}}}({})", name, args_disp.join(", "))
+            }
+        }
+    }
+
     fn ast_to_instructions(
         ast: &AstNode,
         instructions: &mut Vec<Instruction>,
@@ -115,9 +185,51 @@ impl AstNode {
         }
     }
 
+    pub fn to_latex(&self) -> String {
+        Self::ast_to_latex(self, 0)
+    }
+
     pub fn build_program(&self, constants: &HashMap<String, ScalarType>) -> Program {
         let mut instructions = Vec::new();
         Self::ast_to_instructions(self, &mut instructions, constants);
         Program::new(&instructions)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::parser::parse;
+
+    #[test]
+    fn test_ast_to_latex() {
+        let ast = parse("2 + 3").unwrap();
+        assert_eq!(ast.to_latex(), "2 + 3");
+    }
+
+    #[test]
+    fn test_ast_to_latex_with_parenthesis() {
+        let ast = parse("(2 + 3) * 6").unwrap();
+        assert_eq!(ast.to_latex(), "(2 + 3) \\cdot 6");
+    }
+
+    #[test]
+    fn test_ast_to_latex_multiple_adds() {
+        let ast = parse("1+2+3+4").unwrap();
+        assert_eq!(ast.to_latex(), "1 + 2 + 3 + 4");
+    }
+
+    #[test]
+    fn test_ast_to_latex_with_unary_op() {
+        let ast = parse("-2 + 3").unwrap();
+        assert_eq!(ast.to_latex(), "-2 + 3");
+    }
+
+    #[test]
+    fn test_ast_to_latex_with_function_call() {
+        let ast = parse("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
+        assert_eq!(
+            ast.to_latex(),
+            "\\frac{5 \\cdot \\pi^{2}}{4} \\cdot \\operatorname{cos}(\\frac{\\pi \\cdot x}{2}) \\cdot \\operatorname{sin}(\\frac{\\pi \\cdot y}{2})"
+        );
     }
 }
