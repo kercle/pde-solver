@@ -2,7 +2,7 @@ use std::{iter::Peekable, str::CharIndices};
 
 use crate::{
     ast::{AstNode, BinaryOp, UnaryOp},
-    program::{Instruction, Program},
+    program::Program,
 };
 
 #[derive(Debug)]
@@ -76,10 +76,7 @@ impl<'a> ParserState<'a> {
     }
 }
 
-fn parse_number(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_number(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <digit>+ ("." <digit>*)? ( "e" ["+"|"-"] <digit>+ )?
 
     let mut matched_string = String::new();
@@ -128,15 +125,11 @@ fn parse_number(
     }
 
     let parsed_value = parsed_value.unwrap();
-    instructions.push(Instruction::PushScalar(parsed_value));
 
     Ok(AstNode::Number(parsed_value))
 }
 
-fn parse_identifier(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<String, String> {
+fn parse_identifier(state: &mut ParserState<'_>) -> Result<String, String> {
     // <identifier> ::= <letter> { <letter> | <digit> }*
 
     let mut matched_string = String::new();
@@ -151,63 +144,53 @@ fn parse_identifier(
         matched_string.push(c);
     }
 
-    instructions.push(Instruction::PushIdentifier(matched_string.clone()));
     Ok(matched_string)
 }
 
-fn parse_named_value_or_function_call(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_named_value_or_function_call(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <named_value_or_function_call> ::= <identifier>
     //    | <identifier> "(" ")"
     //    | <identifier> "(" <expression> { "," <expression> }* ")"
 
-    let identifier = parse_identifier(state, instructions)?;
+    let identifier = parse_identifier(state)?;
 
     if state.consume_char('(', true).is_none() {
-        instructions.push(Instruction::ReadNamedValue);
         return Ok(AstNode::NamedValue(identifier));
     }
 
     if state.consume_char(')', true).is_some() {
-        instructions.push(Instruction::EvalFunction(0));
         return Ok(AstNode::FunctionCall {
             name: identifier,
             args: Vec::new(),
         });
     }
 
-    let mut args = vec![parse_expression(state, instructions)?];
+    let mut args = vec![parse_expression(state)?];
     loop {
         if state.consume_char(',', true).is_none() {
             break; // No more arguments
         }
 
-        args.push(parse_expression(state, instructions)?);
+        args.push(parse_expression(state)?);
     }
 
     if state.consume_char(')', true).is_none() {
         return Err("Expected closing parenthesis ')'".to_string());
     }
 
-    instructions.push(Instruction::EvalFunction(args.len()));
     Ok(AstNode::FunctionCall {
         name: identifier,
         args,
     })
 }
 
-fn parse_atom(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_atom(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <atom> ::= <number>
     //    | "(" <expression> ")"
     //    | <named_value_or_function_call>
 
     if state.consume_char('(', true).is_some() {
-        let expr = parse_expression(state, instructions)?;
+        let expr = parse_expression(state)?;
 
         if state.consume_char(')', true).is_some() {
             return Ok(expr);
@@ -221,44 +204,36 @@ fn parse_atom(
     };
 
     if c.is_alphabetic() {
-        parse_named_value_or_function_call(state, instructions)
+        parse_named_value_or_function_call(state)
     } else {
-        parse_number(state, instructions)
+        parse_number(state)
     }
 }
 
-fn parse_power(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <power> ::= <atom> { "^" <power> }*
 
-    let mut result = parse_atom(state, instructions)?;
+    let mut result = parse_atom(state)?;
 
     if state.consume_char('^', true).is_some() {
         result = AstNode::BinaryOp {
             op: BinaryOp::Pow,
             lhs: Box::new(result),
-            rhs: Box::new(parse_power(state, instructions)?),
+            rhs: Box::new(parse_power(state)?),
         };
-        instructions.push(Instruction::Pow);
     }
 
     Ok(result)
 }
 
-fn parse_signed_power(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_signed_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <signed_power> ::= { "+" | "-" }* power
 
     let c = state.consume_pattern(|c| c == '+' || c == '-', true);
     if c == Some('+') || c == Some('-') {
-        let ast = parse_signed_power(state, instructions)?;
+        let ast = parse_signed_power(state)?;
 
         if c == Some('-') {
-            instructions.push(Instruction::InvertSign);
             return Ok(AstNode::UnaryOp {
                 op: UnaryOp::Negate,
                 expr: Box::new(ast),
@@ -268,16 +243,13 @@ fn parse_signed_power(
         }
     }
 
-    parse_power(state, instructions)
+    parse_power(state)
 }
 
-fn parse_product(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_product(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <product> ::= <match_signed_power> { ("*"|"/") <match_signed_power> }*
 
-    let mut result = parse_signed_power(state, instructions)?;
+    let mut result = parse_signed_power(state)?;
 
     loop {
         let c = state.consume_pattern(|c| c == '*' || c == '/', true);
@@ -292,26 +264,17 @@ fn parse_product(
                 _ => unreachable!(),
             },
             lhs: Box::new(result),
-            rhs: Box::new(parse_signed_power(state, instructions)?),
+            rhs: Box::new(parse_signed_power(state)?),
         };
-
-        instructions.push(match c {
-            Some('*') => Instruction::Mul,
-            Some('/') => Instruction::Div,
-            _ => unreachable!(),
-        });
     }
 
     Ok(result)
 }
 
-fn parse_sum(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_sum(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <sum> ::= <product> { ("+"|"-") <product> }*
 
-    let mut result = parse_product(state, instructions)?;
+    let mut result = parse_product(state)?;
 
     loop {
         let op = state.consume_pattern(|c| c == '+' || c == '-', true);
@@ -326,33 +289,22 @@ fn parse_sum(
                 _ => unreachable!(),
             },
             lhs: Box::new(result),
-            rhs: Box::new(parse_product(state, instructions)?),
+            rhs: Box::new(parse_product(state)?),
         };
-
-        instructions.push(match op {
-            Some('+') => Instruction::Add,
-            Some('-') => Instruction::Sub,
-            _ => unreachable!(),
-        });
     }
 
     Ok(result)
 }
 
-fn parse_expression(
-    state: &mut ParserState<'_>,
-    instructions: &mut Vec<Instruction>,
-) -> Result<AstNode, String> {
+fn parse_expression(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <expression> ::= <sum>
 
-    parse_sum(state, instructions)
+    parse_sum(state)
 }
 
 pub fn parse(input: &str) -> Result<Program, String> {
-    let mut instructions = Vec::new();
-
     let mut state = ParserState::new(&input);
-    let ast = parse_expression(&mut state, &mut instructions);
+    let ast = parse_expression(&mut state);
 
     if ast.is_ok() && !state.is_at_end() {
         return Err(format!(
@@ -362,7 +314,7 @@ pub fn parse(input: &str) -> Result<Program, String> {
     }
 
     match ast {
-        Ok(ast) => Ok(Program::new(&instructions, ast)),
+        Ok(ast) => Ok(Program::new(&Vec::new(), ast)),
         Err(err) => Err(format!(
             "Error at position {}: {}",
             state.cursor_pos().unwrap_or(input.len()),
@@ -373,8 +325,6 @@ pub fn parse(input: &str) -> Result<Program, String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::program::Value;
-
     use super::*;
 
     #[test]
@@ -384,12 +334,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 3.0 + 5.0 - 2.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 6.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -399,12 +346,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 3.14 + 2.71;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 5.85).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected a float result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -421,12 +365,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 3.0 + 5.0 * 2.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 13.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -436,12 +377,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 7.0 * 2.0f64.powi(3) + 4.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 60.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -451,12 +389,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = (3.0 + 5.0) * 2.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 16.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -466,12 +401,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 3.0 + (2.0f64 * (5.0f64 - 1.0f64)).powi(2);
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 67.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -481,22 +413,14 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program
-            .with_named_values(&[("x", 1.0), ("y", 1.0)])
+            .with_variables(&[("x", 1.0), ("y", 1.0)])
             .evaluate()
             .unwrap();
+        let expected = 5.0 * std::f64::consts::PI.powi(2) / 4.0
+            * (std::f64::consts::PI / 2.0).cos()
+            * (std::f64::consts::PI / 2.0).sin();
 
-        if let Value::Scalar(value) = result {
-            assert!(
-                (value
-                    - 5.0 * std::f64::consts::PI.powi(2) / 4.0
-                        * (std::f64::consts::PI / 2.0).cos()
-                        * (std::f64::consts::PI / 2.0).sin())
-                .abs()
-                    < f64::EPSILON
-            );
-        } else {
-            panic!("Expected a float result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -506,12 +430,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = ---(3.0 + 5.0);
 
-        if let Value::Scalar(value) = result {
-            assert!((value + 8.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -521,12 +442,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 2.0 + --5.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 7.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -536,12 +454,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = -(3.0f64.powi(2));
 
-        if let Value::Scalar(value) = result {
-            assert!((value + 9.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -551,12 +466,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = (-3.0f64).powi(2);
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 9.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -576,12 +488,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 5.0f64.powf(3.0f64.powi(2));
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 1953125.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -591,12 +500,9 @@ mod tests {
         program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
+        let expected = 10.0 - 2.0 - 7.0 - -5.0;
 
-        if let Value::Scalar(value) = result {
-            assert!((value - 6.0).abs() < f64::EPSILON);
-        } else {
-            panic!("Expected an integer result, got {:?}", result);
-        }
+        assert!((result - expected).abs() < f64::EPSILON);
     }
 
     #[test]
