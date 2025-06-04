@@ -60,11 +60,7 @@ impl<'a> ParserState<'a> {
     }
 
     fn consume_whitespaces(&mut self) {
-        while !self.is_at_end() {
-            if self.consume_pattern(char::is_whitespace, false).is_none() {
-                break;
-            }
-        }
+        while self.consume_pattern(char::is_whitespace, false).is_some() {}
     }
 
     fn peek(&mut self) -> Option<(usize, char)> {
