@@ -65,20 +65,8 @@ impl<'a> ParserState<'a> {
         Some(self.data[self.pos])
     }
 
-    fn chars_from_pos_to(&self, end: usize) -> &[char] {
-        if end > self.data.len() {
-            &self.data[self.pos..]
-        } else {
-            &self.data[self.pos..end]
-        }
-    }
-
     fn is_at_end(&self) -> bool {
         self.pos >= self.data.len()
-    }
-
-    fn update_from(&mut self, other: &ParserState<'a>) {
-        self.pos = other.pos;
     }
 }
 
@@ -138,20 +126,19 @@ fn match_identifier(
 ) -> bool {
     // <identifier> ::= <letter> { <letter> | <digit> }*
 
-    let mut new_parser_state = parser_state.clone();
+    let mut matched_string = String::new();
 
-    if new_parser_state.consume_letter().is_none() {
+    if let Some(c) = parser_state.consume_letter() {
+        matched_string.push(c);
+    } else {
         return false; // Must start with a letter
     }
 
-    while new_parser_state.consume_alphanumeric().is_some() {}
+    while let Some(c) = parser_state.consume_alphanumeric() {
+        matched_string.push(c);
+    }
 
-    let identifier_str = parser_state.chars_from_pos_to(new_parser_state.pos);
-    instructions.push(Instruction::PushIdentifier(
-        identifier_str.iter().collect::<String>(),
-    ));
-    parser_state.update_from(&new_parser_state);
-
+    instructions.push(Instruction::PushIdentifier(matched_string));
     true
 }
 
@@ -170,43 +157,38 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
         return parser_state.consume_char(')').is_some();
     }
 
-    let mut new_parser_state = parser_state.clone();
-
-    if !match_identifier(&mut new_parser_state, instructions) {
+    if !match_identifier(parser_state, instructions) {
         return false;
     }
 
-    if new_parser_state.consume_char('(').is_none() {
+    if parser_state.consume_char('(').is_none() {
         instructions.push(Instruction::ReadNamedValue);
-        parser_state.update_from(&new_parser_state);
         return true;
     }
 
-    if !match_expression(&mut new_parser_state, instructions) {
-        if new_parser_state.consume_char(')').is_none() {
-            return false;
-        }
-
+    if parser_state.consume_char(')').is_some() {
         instructions.push(Instruction::EvalFunction(0));
-        parser_state.update_from(&new_parser_state);
-        return true;
+        return true; // Function call with no arguments
+    }
+
+    if !match_expression(parser_state, instructions) {
+        return false;
     }
 
     let mut arg_count = 1;
-    while new_parser_state.consume_char(',').is_some() {
+    while parser_state.consume_char(',').is_some() {
         arg_count += 1;
 
-        if !match_expression(&mut new_parser_state, instructions) {
+        if !match_expression(parser_state, instructions) {
             return false; // Failed to match function argument
         }
     }
 
-    if new_parser_state.consume_char(')').is_none() {
+    if parser_state.consume_char(')').is_none() {
         return false; // Function call must end with ')'
     }
 
     instructions.push(Instruction::EvalFunction(arg_count));
-    parser_state.update_from(&new_parser_state);
     true
 }
 
@@ -217,19 +199,16 @@ fn match_infix_operators(
     l_matcher: fn(&mut ParserState<'_>, &mut Vec<Instruction>) -> bool,
     r_matcher: fn(&mut ParserState<'_>, &mut Vec<Instruction>) -> bool,
 ) -> bool {
-    // <sum> ::= <atom> { "op" <atom> }*
+    // <sum> ::= <l_matcher> { "op" <r_matcher> }*
 
-    let mut new_parser_state = parser_state.clone();
-
-    new_parser_state.consume_whitespaces();
-    if !l_matcher(&mut new_parser_state, instructions) {
+    if !l_matcher(parser_state, instructions) {
         return false; // Failed to match the first value left of operator
     }
 
-    while !new_parser_state.is_at_end() {
-        new_parser_state.consume_whitespaces();
+    while !parser_state.is_at_end() {
+        parser_state.consume_whitespaces();
 
-        let operator = new_parser_state.current_char();
+        let operator = parser_state.current_char();
         if operator.is_none() {
             break; // No more operators
         }
@@ -246,17 +225,16 @@ fn match_infix_operators(
             break; // Not a valid operator
         }
 
-        new_parser_state.advance(1); // Consume the operator
-        new_parser_state.consume_whitespaces();
+        parser_state.advance(1); // Consume the operator
+        parser_state.consume_whitespaces();
 
-        if !r_matcher(&mut new_parser_state, instructions) {
+        if !r_matcher(parser_state, instructions) {
             return false; // Failed to match the next atom
         }
 
         instructions.push(instruction.unwrap().to_owned()); // Add the instruction for the operator
     }
 
-    parser_state.update_from(&new_parser_state);
     true
 }
 
@@ -279,24 +257,21 @@ fn match_signed_power(
     instructions: &mut Vec<Instruction>,
 ) -> bool {
     // <signed_power> ::= { "+" | "-" }* power
-    let mut new_parser_state = parser_state.clone();
 
-    let c = new_parser_state.current_char();
+    let c = parser_state.current_char();
     if c == Some('+') || c == Some('-') {
-        new_parser_state.advance(1); // Consume the sign
-        new_parser_state.consume_whitespaces();
+        parser_state.advance(1); // Consume the sign
+        parser_state.consume_whitespaces();
 
-        if !match_signed_power(&mut new_parser_state, instructions) {
+        if !match_signed_power(parser_state, instructions) {
             return false;
         }
 
         instructions.push(Instruction::InvertSign);
-        parser_state.update_from(&new_parser_state);
         return true; // Successfully matched a negative atom
     }
 
-    if match_power(&mut new_parser_state, instructions) {
-        parser_state.update_from(&new_parser_state);
+    if match_power(parser_state, instructions) {
         true
     } else {
         false
@@ -337,14 +312,10 @@ fn match_expression(
 ) -> bool {
     // <expression> ::= <sum>
 
-    let mut new_parser_state = parser_state.clone();
+    parser_state.consume_whitespaces();
 
-    new_parser_state.consume_whitespaces();
-
-    if match_sum(&mut new_parser_state, instructions) {
-        new_parser_state.consume_whitespaces();
-
-        parser_state.update_from(&new_parser_state);
+    if match_sum(parser_state, instructions) {
+        parser_state.consume_whitespaces();
         true
     } else {
         false
