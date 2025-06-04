@@ -226,17 +226,17 @@ fn parse_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
 fn parse_signed_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <signed_power> ::= { "+" | "-" }* power
 
-    let mut has_sign = false;
+    let mut negate_count = 0;
 
     while let Some(sign) = state.consume_pattern(|c| matches!(c, '+' | '-'), true) {
         if sign == '-' {
-            has_sign = !has_sign; // Toggle sign
+            negate_count += 1; // Toggle sign
         }
     }
 
     let ast = parse_power(state)?;
 
-    if has_sign {
+    if negate_count % 2 == 1 {
         Ok(AstNode::UnaryOp {
             op: UnaryOp::Negate,
             expr: Box::new(ast),
