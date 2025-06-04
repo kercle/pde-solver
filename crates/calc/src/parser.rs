@@ -15,43 +15,43 @@ impl<'a> ParserState<'a> {
         self.pos += count;
     }
 
-    fn consume_pattern<F>(&mut self, matcher: F) -> bool
+    fn consume_pattern<F>(&mut self, matcher: F) -> Option<char>
     where
         F: Fn(char) -> bool,
     {
         if self.is_at_end() {
-            return false;
+            return None;
         }
 
         if let Some(c) = self.current_char() {
             if matcher(c) {
                 self.advance(1);
-                return true;
+                return Some(c);
             }
         }
 
-        false
+        None
     }
 
-    fn consume_char(&mut self, c: char) -> bool {
+    fn consume_char(&mut self, c: char) -> Option<char> {
         self.consume_pattern(|ch| ch == c)
     }
 
-    fn consume_digit(&mut self) -> bool {
+    fn consume_digit(&mut self) -> Option<char> {
         self.consume_pattern(|c| c.is_ascii_digit())
     }
 
-    fn consume_letter(&mut self) -> bool {
+    fn consume_letter(&mut self) -> Option<char> {
         self.consume_pattern(|c| c.is_alphabetic())
     }
 
-    fn consume_alphanumeric(&mut self) -> bool {
+    fn consume_alphanumeric(&mut self) -> Option<char> {
         self.consume_pattern(|c| c.is_alphanumeric())
     }
 
     fn consume_whitespaces(&mut self) {
         while !self.is_at_end() {
-            if !self.consume_pattern(char::is_whitespace) {
+            if self.consume_pattern(char::is_whitespace).is_none() {
                 break;
             }
         }
@@ -88,7 +88,7 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
     let mut new_parser_state = parser_state.clone();
 
     let mut found_digit = false;
-    while new_parser_state.consume_digit() {
+    while new_parser_state.consume_digit().is_some() {
         found_digit = true;
     }
 
@@ -96,18 +96,21 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
         return false;
     }
 
-    if new_parser_state.consume_char('.') {
-        while new_parser_state.consume_digit() {}
+    if new_parser_state.consume_char('.').is_some() {
+        while new_parser_state.consume_digit().is_some() {}
     }
 
-    if new_parser_state.consume_pattern(|c| c == 'e' || c == 'E') {
+    if new_parser_state
+        .consume_pattern(|c| c == 'e' || c == 'E')
+        .is_some()
+    {
         new_parser_state.consume_pattern(|c| c == '+' || c == '-');
 
-        if !new_parser_state.consume_digit() {
+        if new_parser_state.consume_digit().is_none() {
             return false;
         }
 
-        while new_parser_state.consume_digit() {}
+        while new_parser_state.consume_digit().is_some() {}
     }
 
     let number_str = parser_state.chars_from_pos_to(new_parser_state.pos);
@@ -131,11 +134,11 @@ fn match_identifier(
 
     let mut new_parser_state = parser_state.clone();
 
-    if !new_parser_state.consume_letter() {
+    if new_parser_state.consume_letter().is_none() {
         return false; // Must start with a letter
     }
 
-    while new_parser_state.consume_alphanumeric() {}
+    while new_parser_state.consume_alphanumeric().is_some() {}
 
     let identifier_str = parser_state.chars_from_pos_to(new_parser_state.pos);
     instructions.push(Instruction::PushIdentifier(
@@ -157,8 +160,8 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
         return true; // Successfully matched a number
     }
 
-    if parser_state.consume_char('(') && match_expression(parser_state, instructions) {
-        return parser_state.consume_char(')');
+    if parser_state.consume_char('(').is_some() && match_expression(parser_state, instructions) {
+        return parser_state.consume_char(')').is_some();
     }
 
     let mut new_parser_state = parser_state.clone();
@@ -167,14 +170,14 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
         return false;
     }
 
-    if !new_parser_state.consume_char('(') {
+    if new_parser_state.consume_char('(').is_none() {
         instructions.push(Instruction::ReadNamedValue);
         parser_state.update_from(&new_parser_state);
         return true;
     }
 
     if !match_expression(&mut new_parser_state, instructions) {
-        if !new_parser_state.consume_char(')') {
+        if new_parser_state.consume_char(')').is_none() {
             return false;
         }
 
@@ -184,7 +187,7 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
     }
 
     let mut arg_count = 1;
-    while new_parser_state.consume_char(',') {
+    while new_parser_state.consume_char(',').is_some() {
         arg_count += 1;
 
         if !match_expression(&mut new_parser_state, instructions) {
@@ -192,7 +195,7 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
         }
     }
 
-    if !new_parser_state.consume_char(')') {
+    if new_parser_state.consume_char(')').is_none() {
         return false; // Function call must end with ')'
     }
 
