@@ -70,7 +70,7 @@ impl<'a> ParserState<'a> {
     }
 }
 
-fn match_number(
+fn parse_number(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
@@ -125,7 +125,7 @@ fn match_number(
     Ok(())
 }
 
-fn match_identifier(
+fn parse_identifier(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
@@ -149,7 +149,7 @@ fn match_identifier(
     Ok(())
 }
 
-fn match_atom(
+fn parse_atom(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
@@ -159,12 +159,12 @@ fn match_atom(
     //    | <identifier> "(" ")"
     //    | <identifier> "(" <expression> { "," <expression> }* ")"
 
-    if match_number(parser_state, instructions).is_ok() {
+    if parse_number(parser_state, instructions).is_ok() {
         return Ok(()); // Successfully matched a number
     }
 
     if parser_state.consume_char('(').is_some() {
-        match_expression(parser_state, instructions)?;
+        parse_expression(parser_state, instructions)?;
 
         if parser_state.consume_char(')').is_some() {
             return Ok(());
@@ -173,7 +173,7 @@ fn match_atom(
         }
     }
 
-    if match_identifier(parser_state, instructions).is_err() {
+    if parse_identifier(parser_state, instructions).is_err() {
         return Err("Expected an number, a nested expression, or an identifier".to_string());
     }
 
@@ -188,7 +188,7 @@ fn match_atom(
         return Ok(()); // Function call with no arguments
     }
 
-    match_expression(parser_state, instructions)?;
+    parse_expression(parser_state, instructions)?;
 
     let mut arg_count = 1;
     loop {
@@ -199,7 +199,7 @@ fn match_atom(
 
         arg_count += 1;
 
-        match_expression(parser_state, instructions)?;
+        parse_expression(parser_state, instructions)?;
     }
 
     parser_state.consume_whitespaces();
@@ -211,25 +211,25 @@ fn match_atom(
     Ok(())
 }
 
-fn match_power(
+fn parse_power(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
     // <power> ::= <atom> { "^" <atom> }*
 
-    match_atom(parser_state, instructions)?;
+    parse_atom(parser_state, instructions)?;
 
     parser_state.consume_whitespaces();
 
     if parser_state.consume_char('^').is_some() {
-        match_power(parser_state, instructions)?;
+        parse_power(parser_state, instructions)?;
         instructions.push(Instruction::Pow);
     }
 
     Ok(())
 }
 
-fn match_signed_power(
+fn parse_signed_power(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
@@ -239,7 +239,7 @@ fn match_signed_power(
 
     let c = parser_state.consume_pattern(|c| c == '+' || c == '-');
     if c == Some('+') || c == Some('-') {
-        match_signed_power(parser_state, instructions)?;
+        parse_signed_power(parser_state, instructions)?;
 
         if c == Some('-') {
             instructions.push(Instruction::InvertSign);
@@ -248,16 +248,16 @@ fn match_signed_power(
         return Ok(());
     }
 
-    match_power(parser_state, instructions)
+    parse_power(parser_state, instructions)
 }
 
-fn match_product(
+fn parse_product(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
     // <product> ::= <match_signed_power> { ("*"|"/") <match_signed_power> }*
 
-    match_signed_power(parser_state, instructions)?;
+    parse_signed_power(parser_state, instructions)?;
 
     loop {
         parser_state.consume_whitespaces();
@@ -267,7 +267,7 @@ fn match_product(
             break; // No more operators
         }
 
-        match_signed_power(parser_state, instructions)?;
+        parse_signed_power(parser_state, instructions)?;
 
         instructions.push(match c.unwrap() {
             '*' => Instruction::Mul,
@@ -279,13 +279,13 @@ fn match_product(
     Ok(())
 }
 
-fn match_sum(
+fn parse_sum(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
     // <sum> ::= <product> { ("+"|"-") <product> }*
 
-    match_product(parser_state, instructions)?;
+    parse_product(parser_state, instructions)?;
 
     loop {
         parser_state.consume_whitespaces();
@@ -297,7 +297,7 @@ fn match_sum(
 
         parser_state.consume_whitespaces();
 
-        match_product(parser_state, instructions)?;
+        parse_product(parser_state, instructions)?;
 
         instructions.push(match op.unwrap() {
             '+' => Instruction::Add,
@@ -309,22 +309,22 @@ fn match_sum(
     Ok(())
 }
 
-fn match_expression(
+fn parse_expression(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
     // <expression> ::= <sum>
 
-    match_sum(parser_state, instructions)
+    parse_sum(parser_state, instructions)
 }
 
-pub fn parse_expression(input: &str) -> Result<Program, String> {
+pub fn parse(input: &str) -> Result<Program, String> {
     let input_chars = input.chars().collect::<Vec<_>>();
 
     let mut instructions = Vec::new();
     let mut parser_state = ParserState::new(&input_chars);
 
-    if let Err(err) = match_expression(&mut parser_state, &mut instructions) {
+    if let Err(err) = parse_expression(&mut parser_state, &mut instructions) {
         return Err(format!("Error at position {}: {}", parser_state.pos, err));
     } else {
         if parser_state.is_at_end() {
@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn test_parse_expression() {
         let input = "3+ 5 -  2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_float() {
         let input = "3.14 + 2.71";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -375,14 +375,14 @@ mod tests {
     #[test]
     fn test_parse_expression_with_invalid_input() {
         let input = "3 + * 5";
-        let result = parse_expression(input);
+        let result = parse(input);
         assert!(result.is_err());
     }
 
     #[test]
     fn test_parse_expression_with_products() {
         let input = "3 + 5 * 2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_powers() {
         let input = "7 * 2^3 + 4";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_parentheses() {
         let input = "(3 + 5) * 2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_nested_parentheses() {
         let input = "3 + (2 * (5 - 1))^2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -438,7 +438,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_function_call() {
         let input = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program
             .with_named_values(&[("x", 1.0), ("y", 1.0)])
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression() {
         let input = "- - -(3 + 5)";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -476,7 +476,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression_in_sum() {
         let input = "2 + --5";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression_with_pow() {
         let input = "-3^2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn test_right_associativity_of_power() {
         let input = "2 ^ 3 ^ 2";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn test_multiple_subtraction() {
         let input = "10 - 2 - 7 - -5";
-        let program = parse_expression(input).unwrap();
+        let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
@@ -532,7 +532,7 @@ mod tests {
     #[test]
     fn test_invalid_expression_missing_closing_parenthesis() {
         let input = "3 + (5 - 2";
-        let result: Result<Program, String> = parse_expression(input);
+        let result: Result<Program, String> = parse(input);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Expected closing parenthesis"));
     }
@@ -540,24 +540,36 @@ mod tests {
     #[test]
     fn test_invalid_expression_unexpected_character() {
         let input = "3 + 5 * @ 2";
-        let result = parse_expression(input);
+        let result = parse(input);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Expected an number, a nested expression, or an identifier"));
+        assert!(
+            result
+                .unwrap_err()
+                .contains("Expected an number, a nested expression, or an identifier")
+        );
     }
 
     #[test]
     fn test_invalid_expression_missing_operator() {
         let input = "3 + 5 2";
-        let result = parse_expression(input);
+        let result = parse(input);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Unexpected characters after expression"));
+        assert!(
+            result
+                .unwrap_err()
+                .contains("Unexpected characters after expression")
+        );
     }
 
     #[test]
     fn test_invalid_expression_missing_number_after_exponent() {
         let input = "2^";
-        let result = parse_expression(input);
+        let result = parse(input);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Expected an number, a nested expression, or an identifier"));
+        assert!(
+            result
+                .unwrap_err()
+                .contains("Expected an number, a nested expression, or an identifier")
+        );
     }
 }

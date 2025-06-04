@@ -4,12 +4,12 @@ pub mod program;
 use math::linalg::Vec2;
 use num_traits::Float;
 
-use crate::{parser::parse_expression, program::Value};
+use crate::program::Value;
 
 pub type RealFunction2<T> = Box<dyn Fn(Vec2<T>) -> T>;
 
 pub fn parse<T: Float + From<f64> + Into<f64>>(input: &str) -> RealFunction2<T> {
-    let program = parse_expression(input).expect("Failed to parse expression");
+    let program = parser::parse(input).expect("Failed to parse expression");
 
     Box::new(move |p: Vec2<T>| {
         let result = program
