@@ -8,10 +8,10 @@ struct ParserState<'a> {
 }
 
 impl<'a> ParserState<'a> {
-    fn new(slice: &'a str) -> ParserState<'a> {
-        let iter = slice.char_indices().peekable();
-
-        ParserState { iter }
+    fn new(slice: &'a str) -> Self {
+        Self {
+            iter: slice.char_indices().peekable(),
+        }
     }
 
     fn advance(&mut self) {
@@ -162,10 +162,6 @@ fn parse_atom(
     //    | <identifier> "(" ")"
     //    | <identifier> "(" <expression> { "," <expression> }* ")"
 
-    if parse_number(parser_state, instructions).is_ok() {
-        return Ok(()); // Successfully matched a number
-    }
-
     if parser_state.consume_char('(').is_some() {
         parse_expression(parser_state, instructions)?;
 
@@ -176,42 +172,50 @@ fn parse_atom(
         }
     }
 
-    if parse_identifier(parser_state, instructions).is_err() {
-        return Err("Expected an number, a nested expression, or an identifier".to_string());
-    }
+    let Some((_, c)) = parser_state.peek() else {
+        return Err("Unexpected end of input".to_string());
+    };
 
-    if parser_state.consume_char('(').is_none() {
-        instructions.push(Instruction::ReadNamedValue);
-        return Ok(());
-    }
-
-    parser_state.consume_whitespaces();
-    if parser_state.consume_char(')').is_some() {
-        instructions.push(Instruction::EvalFunction(0));
-        return Ok(()); // Function call with no arguments
-    }
-
-    parse_expression(parser_state, instructions)?;
-
-    let mut arg_count = 1;
-    loop {
-        parser_state.consume_whitespaces();
-        if parser_state.consume_char(',').is_none() {
-            break; // No more arguments
+    if c.is_alphabetic() {
+        if parse_identifier(parser_state, instructions).is_err() {
+            return Err("Expected an number, a nested expression, or an identifier".to_string());
         }
 
-        arg_count += 1;
+        if parser_state.consume_char('(').is_none() {
+            instructions.push(Instruction::ReadNamedValue);
+            return Ok(());
+        }
+
+        parser_state.consume_whitespaces();
+        if parser_state.consume_char(')').is_some() {
+            instructions.push(Instruction::EvalFunction(0));
+            return Ok(()); // Function call with no arguments
+        }
 
         parse_expression(parser_state, instructions)?;
-    }
 
-    parser_state.consume_whitespaces();
-    if parser_state.consume_char(')').is_none() {
-        return Err("Expected closing parenthesis ')'".to_string());
-    }
+        let mut arg_count = 1;
+        loop {
+            parser_state.consume_whitespaces();
+            if parser_state.consume_char(',').is_none() {
+                break; // No more arguments
+            }
 
-    instructions.push(Instruction::EvalFunction(arg_count));
-    Ok(())
+            arg_count += 1;
+
+            parse_expression(parser_state, instructions)?;
+        }
+
+        parser_state.consume_whitespaces();
+        if parser_state.consume_char(')').is_none() {
+            return Err("Expected closing parenthesis ')'".to_string());
+        }
+
+        instructions.push(Instruction::EvalFunction(arg_count));
+        Ok(())
+    } else {
+        parse_number(parser_state, instructions)
+    }
 }
 
 fn parse_power(
@@ -272,9 +276,9 @@ fn parse_product(
 
         parse_signed_power(parser_state, instructions)?;
 
-        instructions.push(match c.unwrap() {
-            '*' => Instruction::Mul,
-            '/' => Instruction::Div,
+        instructions.push(match c {
+            Some('*') => Instruction::Mul,
+            Some('/') => Instruction::Div,
             _ => unreachable!(),
         });
     }
@@ -302,9 +306,9 @@ fn parse_sum(
 
         parse_product(parser_state, instructions)?;
 
-        instructions.push(match op.unwrap() {
-            '+' => Instruction::Add,
-            '-' => Instruction::Sub,
+        instructions.push(match op {
+            Some('+') => Instruction::Add,
+            Some('-') => Instruction::Sub,
             _ => unreachable!(),
         });
     }
@@ -550,7 +554,7 @@ mod tests {
         assert!(
             result
                 .unwrap_err()
-                .contains("Expected an number, a nested expression, or an identifier")
+                .contains("Expected a number, but found none")
         );
     }
 
@@ -571,10 +575,6 @@ mod tests {
         let input = "2^";
         let result = parse(input);
         assert!(result.is_err());
-        assert!(
-            result
-                .unwrap_err()
-                .contains("Expected an number, a nested expression, or an identifier")
-        );
+        assert!(result.unwrap_err().contains("Unexpected end of input"));
     }
 }
