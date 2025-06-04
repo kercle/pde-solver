@@ -45,11 +45,11 @@ impl SourceFunction {
         Box::new(move |p: Vec2<f64>| {
             let result = program
                 .clone()
-                .with_variables(&[("x", p.x.into()), ("y", p.y.into())])
+                .with_variables(&[("x", p.x), ("y", p.y)])
                 .evaluate();
 
             if let Ok(result) = result {
-                result.into()
+                result
             } else {
                 f64::NAN
             }
@@ -354,7 +354,7 @@ pub fn render_with_source_function(
     }
 
     scene.source_function =
-        SourceFunction::new(&source_function).map_err(|e| JsValue::from_str(&format!("{}", e)))?;
+        SourceFunction::new(&source_function).map_err(|e| JsValue::from_str(&e.to_string()))?;
 
     let poisson_problem =
         PoissonProblem::new(scene.mesh.clone(), scene.source_function.callable(), |_| {

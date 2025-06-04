@@ -300,7 +300,7 @@ fn parse_expression(state: &mut ParserState<'_>) -> Result<AstNode, String> {
 }
 
 pub fn parse(input: &str) -> Result<AstNode, String> {
-    let mut state = ParserState::new(&input);
+    let mut state = ParserState::new(input);
     let ast = parse_expression(&mut state);
 
     if ast.is_ok() && !state.is_at_end() {
