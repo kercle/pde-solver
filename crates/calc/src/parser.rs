@@ -1,18 +1,21 @@
+use std::{iter::Peekable, str::CharIndices};
+
 use crate::program::{Instruction, Program};
 
 #[derive(Debug)]
 struct ParserState<'a> {
-    pos: usize,
-    data: &'a [char],
+    iter: Peekable<CharIndices<'a>>,
 }
 
 impl<'a> ParserState<'a> {
-    fn new(data: &'a [char]) -> ParserState<'a> {
-        ParserState { pos: 0, data }
+    fn new(slice: &'a str) -> ParserState<'a> {
+        let iter = slice.char_indices().peekable();
+
+        ParserState { iter }
     }
 
-    fn advance(&mut self, count: usize) {
-        self.pos += count;
+    fn advance(&mut self) {
+        self.iter.next();
     }
 
     fn consume_pattern<F>(&mut self, matcher: F) -> Option<char>
@@ -23,9 +26,9 @@ impl<'a> ParserState<'a> {
             return None;
         }
 
-        if let Some(c) = self.current_char() {
+        if let Some((_, c)) = self.peek() {
             if matcher(c) {
-                self.advance(1);
+                self.advance();
                 return Some(c);
             }
         }
@@ -57,20 +60,16 @@ impl<'a> ParserState<'a> {
         }
     }
 
-    fn current_char(&self) -> Option<char> {
-        if self.is_at_end() {
-            return None;
-        }
-
-        Some(self.data[self.pos])
+    fn peek(&mut self) -> Option<(usize, char)> {
+        self.iter.peek().copied()
     }
 
-    fn is_at_end(&self) -> bool {
-        self.pos >= self.data.len()
+    fn is_at_end(&mut self) -> bool {
+        self.iter.peek().is_none()
     }
 
-    fn cursor_pos(&self) -> usize {
-        self.pos
+    fn cursor_pos(&mut self) -> Option<usize> {
+        self.peek().map(|(pos, _)| pos)
     }
 }
 
@@ -323,20 +322,22 @@ fn parse_expression(
 }
 
 pub fn parse(input: &str) -> Result<Program, String> {
-    let input_chars = input.chars().collect::<Vec<_>>();
-
     let mut instructions = Vec::new();
-    let mut parser_state = ParserState::new(&input_chars);
+    let mut parser_state = ParserState::new(&input);
 
     if let Err(err) = parse_expression(&mut parser_state, &mut instructions) {
-        return Err(format!("Error at position {}: {}", parser_state.cursor_pos(), err));
+        return Err(format!(
+            "Error at position {}: {}",
+            parser_state.cursor_pos().unwrap_or(input.len()),
+            err
+        ));
     } else {
         if parser_state.is_at_end() {
             Ok(Program::new(&instructions))
         } else {
             return Err(format!(
                 "Error at position {}: Unexpected characters after expression",
-                parser_state.cursor_pos()
+                parser_state.cursor_pos().unwrap_or(input.len())
             ));
         }
     }
