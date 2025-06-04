@@ -8,10 +8,10 @@ use crate::program::Value;
 
 pub type RealFunction2<T> = Box<dyn Fn(Vec2<T>) -> T>;
 
-pub fn parse<T: Float + From<f64> + Into<f64>>(input: &str) -> RealFunction2<T> {
-    let program = parser::parse(input).expect("Failed to parse expression");
+pub fn parse<T: Float + From<f64> + Into<f64>>(input: &str) -> Result<RealFunction2<T>, String> {
+    let program = parser::parse(input)?;
 
-    Box::new(move |p: Vec2<T>| {
+    Ok(Box::new(move |p: Vec2<T>| {
         let result = program
             .clone()
             .with_named_values(&[("x", p.x.into()), ("y", p.y.into())])
@@ -22,5 +22,16 @@ pub fn parse<T: Float + From<f64> + Into<f64>>(input: &str) -> RealFunction2<T> 
         } else {
             T::nan()
         }
-    })
+    }))
+}
+
+pub fn render(input: &str) -> Result<String, String> {
+    let source_function = input
+        .replace("*", "\\cdot ")
+        .replace("pi", "\\pi ")
+        .replace("cos", "\\cos ")
+        .replace("sin", "\\sin ")
+        .replace("tan", "\\tan ");
+
+    Ok(source_function)
 }

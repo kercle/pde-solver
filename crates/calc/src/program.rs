@@ -159,9 +159,7 @@ impl Program {
         }
     }
 
-    pub fn optimize(&mut self) {
-        
-    }
+    pub fn optimize(&mut self) {}
 
     pub fn evaluate(&self) -> Result<Value, String> {
         let mut stack: Vec<Value> = Vec::new();

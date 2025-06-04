@@ -173,7 +173,10 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
     );
 
     let source_function = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)".to_string();
-    let poisson_problem = PoissonProblem::new(mesh.clone(), calc::parse(&source_function), |_| 0.0);
+    let poisson_problem =
+        PoissonProblem::new(mesh.clone(), calc::parse(&source_function).unwrap(), |_| {
+            0.0
+        });
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
@@ -289,8 +292,11 @@ pub fn render_with_mesh(
         _ => return Err(JsValue::from_str("Unknown mesh type")),
     };
 
-    let poisson_problem =
-        PoissonProblem::new(mesh.clone(), calc::parse(&scene.source_function), |_| 0.0);
+    let poisson_problem = PoissonProblem::new(
+        mesh.clone(),
+        calc::parse(&scene.source_function).unwrap(),
+        |_| 0.0,
+    );
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
     scene.mesh = mesh;
@@ -304,17 +310,23 @@ pub fn render_with_source_function(
     renderer: &Renderer,
     scene: &mut TestScene,
     source_function: String,
-) -> Result<(), JsValue> {
-    scene.source_function = source_function;
+) -> Result<String, JsValue> {
+    if scene.source_function == source_function {
+        return Ok(calc::render(&source_function).unwrap());
+    }
+
+    scene.source_function = source_function.clone();
 
     let poisson_problem = PoissonProblem::new(
         scene.mesh.clone(),
-        calc::parse(&scene.source_function),
+        calc::parse(&scene.source_function)?,
         |_| 0.0,
     );
-    let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
+    let solution = poisson_problem.solve(1.0e-6, 1000)?;
 
     scene.solution = solution.as_slice().to_vec();
 
-    scene.draw(renderer)
+    scene.draw(renderer)?;
+
+    Ok(calc::render(&source_function).unwrap())
 }

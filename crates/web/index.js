@@ -95,7 +95,44 @@ import('./pkg').then(wasm => {
     wasm.render_with_mesh(renderer, scene, event.target.value);
   });
 
-  document.getElementById('source-function-select').addEventListener('change', (event) => {
-    wasm.render_with_source_function(renderer, scene, event.target.value);
-  }, false);
+  const submitSourceFunction = () => {
+    const p = document.getElementById('source-function-display');
+    const input = document.getElementById('source-function-input');
+
+    try {
+      let rendered_formula = wasm.render_with_source_function(renderer, scene, input.value);
+      p.classList.remove('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
+      p.innerHTML = `$$f(x,y) = ${rendered_formula}$$`;
+    } catch (e) {
+      p.classList.add('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
+      p.innerHTML = `${e}`;
+      console.error(e);
+    }
+
+    input.style.display = 'none';
+    p.style.display = '';
+    if (window.MathJax) MathJax.typesetPromise();
+  };
+
+  document.getElementById('source-function-input').addEventListener('blur', (_) => {
+    submitSourceFunction();
+  });
+
+  document.getElementById('source-function-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitSourceFunction();
+    }
+  });
+
+  document.getElementById('source-function-display').addEventListener('click', () => {
+    const p = document.getElementById('source-function-display');
+    const input = document.getElementById('source-function-input');
+
+    p.style.display = 'none';
+    input.style.display = '';
+
+    input.focus();
+    input.select();
+  });
 }).catch(console.error);
