@@ -85,10 +85,8 @@ impl<'a> ParserState<'a> {
 fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruction>) -> bool {
     // <digit>+ ("." <digit>*)? ( "e" ["+"|"-"] <digit>+ )?
 
-    let mut new_parser_state = parser_state.clone();
-
     let mut matched_string = String::new();
-    while let Some(c) = new_parser_state.consume_digit() {
+    while let Some(c) = parser_state.consume_digit() {
         matched_string.push(c);
     }
 
@@ -96,30 +94,30 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
         return false;
     }
 
-    if new_parser_state.consume_char('.').is_some() {
+    if parser_state.consume_char('.').is_some() {
         matched_string.push('.');
-        while let Some(c) = new_parser_state.consume_digit() {
+        while let Some(c) = parser_state.consume_digit() {
             matched_string.push(c);
         }
     }
 
-    if new_parser_state
+    if parser_state
         .consume_pattern(|c| c == 'e' || c == 'E')
         .is_some()
     {
         matched_string.push('e');
 
-        if let Some(c) = new_parser_state.consume_pattern(|c| c == '+' || c == '-') {
+        if let Some(c) = parser_state.consume_pattern(|c| c == '+' || c == '-') {
             matched_string.push(c);
         }
 
-        if let Some(c) = new_parser_state.consume_digit() {
+        if let Some(c) = parser_state.consume_digit() {
             matched_string.push(c);
         } else {
             return false; // Must have at least one digit after 'e' or 'E'
         }
 
-        while let Some(c) = new_parser_state.consume_digit() {
+        while let Some(c) = parser_state.consume_digit() {
             matched_string.push(c);
         }
     }
@@ -131,8 +129,6 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
     }
 
     instructions.push(Instruction::PushScalar(parsed_value.unwrap()));
-
-    parser_state.update_from(&new_parser_state);
     true
 }
 
