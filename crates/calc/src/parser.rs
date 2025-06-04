@@ -325,8 +325,8 @@ fn parse_sum(
 
         result = AstNode::BinaryOp {
             op: match op {
-                Some('+') => BinaryOp::Mul,
-                Some('-') => BinaryOp::Div,
+                Some('+') => BinaryOp::Add,
+                Some('-') => BinaryOp::Sub,
                 _ => unreachable!(),
             },
             lhs: Box::new(result),
@@ -564,13 +564,13 @@ mod tests {
 
     #[test]
     fn test_right_associativity_of_power() {
-        let input = "2 ^ 3 ^ 2";
+        let input = "5 ^ 3 ^ 2";
         let program = parse(input).unwrap();
 
         let result = program.evaluate().unwrap();
 
         if let Value::Scalar(value) = result {
-            assert!((value - 512.0).abs() < f64::EPSILON);
+            assert!((value - 1953125.0).abs() < f64::EPSILON);
         } else {
             panic!("Expected an integer result, got {:?}", result);
         }
