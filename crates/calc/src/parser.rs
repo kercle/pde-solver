@@ -271,11 +271,7 @@ fn match_signed_power(
         return true; // Successfully matched a negative atom
     }
 
-    if match_power(parser_state, instructions) {
-        true
-    } else {
-        false
-    }
+    match_power(parser_state, instructions)
 }
 
 fn match_product(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruction>) -> bool {
