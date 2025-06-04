@@ -226,7 +226,7 @@ fn parse_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
 fn parse_signed_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     // <signed_power> ::= { "+" | "-" }* power
 
-    let c = state.consume_pattern(|c| c == '+' || c == '-', true);
+    let c = state.consume_pattern(|c| matches!(c, '+' | '-'), true);
     if c == Some('+') || c == Some('-') {
         let ast = parse_signed_power(state)?;
 
@@ -249,7 +249,7 @@ fn parse_product(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     let mut result = parse_signed_power(state)?;
 
     loop {
-        let c = state.consume_pattern(|c| c == '*' || c == '/', true);
+        let c = state.consume_pattern(|c| matches!(c, '*' | '/'), true);
         if c.is_none() {
             break; // No more operators
         }
