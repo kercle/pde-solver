@@ -1,6 +1,8 @@
+pub mod ast;
 pub mod parser;
 pub mod program;
-pub mod ast;
+
+use std::collections::HashMap;
 
 use math::linalg::Vec2;
 use num_traits::Float;
@@ -8,7 +10,10 @@ use num_traits::Float;
 pub type RealFunction2<T> = Box<dyn Fn(Vec2<T>) -> T>;
 
 pub fn parse<T: Float + From<f64> + Into<f64>>(input: &str) -> Result<RealFunction2<T>, String> {
-    let program = parser::parse(input)?;
+    let program = parser::parse(input)?.build_program(&HashMap::from([
+        ("pi".to_string(), std::f64::consts::PI),
+        ("e".to_string(), std::f64::consts::E),
+    ]));
 
     Ok(Box::new(move |p: Vec2<T>| {
         let result = program

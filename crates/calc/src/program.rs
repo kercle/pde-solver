@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use crate::ast::{AstNode, BinaryOp, UnaryOp};
-
 pub type ScalarType = f64;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,11 +20,10 @@ pub struct Program {
     variables: std::collections::HashMap<String, ScalarType>,
     constants: std::collections::HashMap<String, ScalarType>,
     instructions: Vec<Instruction>,
-    ast: AstNode,
 }
 
 impl Program {
-    pub fn new(instruction: &[Instruction], ast: AstNode) -> Self {
+    pub fn new(instruction: &[Instruction]) -> Self {
         let constants = HashMap::from([
             ("pi".to_string(), std::f64::consts::PI),
             ("e".to_string(), std::f64::consts::E),
@@ -36,7 +33,6 @@ impl Program {
             variables: HashMap::new(),
             constants,
             instructions: instruction.to_vec(),
-            ast,
         }
     }
 
@@ -147,10 +143,6 @@ impl Program {
         }
     }
 
-    pub fn ast(&self) -> &AstNode {
-        &self.ast
-    }
-
     pub fn optimize(&mut self) {}
 
     pub fn evaluate(&self) -> Result<ScalarType, String> {
@@ -166,52 +158,6 @@ impl Program {
             Err("Evaluation did not yield a float result".to_string())
         }
     }
-
-    fn ast_to_instructions_recursive(&self, ast: &AstNode, instructions: &mut Vec<Instruction>) {
-        match ast {
-            AstNode::Number(value) => {
-                instructions.push(Instruction::PushScalar(*value));
-            }
-            AstNode::NamedValue(name) => {
-                instructions.push(Instruction::PushNamedValue(name.clone()));
-            }
-            AstNode::UnaryOp { op, expr } => {
-                self.ast_to_instructions_recursive(expr, instructions);
-                match op {
-                    UnaryOp::Negate => instructions.push(Instruction::InvertSign),
-                }
-            }
-            AstNode::BinaryOp { op, lhs, rhs } => {
-                self.ast_to_instructions_recursive(lhs, instructions);
-                self.ast_to_instructions_recursive(rhs, instructions);
-
-                match op {
-                    BinaryOp::Add => instructions.push(Instruction::Add),
-                    BinaryOp::Sub => instructions.push(Instruction::Sub),
-                    BinaryOp::Mul => instructions.push(Instruction::Mul),
-                    BinaryOp::Div => instructions.push(Instruction::Div),
-                    BinaryOp::Pow => instructions.push(Instruction::Pow),
-                }
-            }
-            AstNode::FunctionCall { name, args } => {
-                for arg in args {
-                    self.ast_to_instructions_recursive(arg, instructions);
-                }
-
-                instructions.push(Instruction::CallFunction {
-                    name: name.clone(),
-                    arg_count: args.len(),
-                });
-            }
-        }
-    }
-
-    pub fn ast_to_instructions(&mut self) {
-        let mut instructions = Vec::new();
-        self.ast_to_instructions_recursive(&self.ast, &mut instructions);
-
-        self.instructions = instructions;
-    }
 }
 
 #[cfg(test)]
@@ -225,21 +171,18 @@ mod tests {
             Instruction::PushScalar(3.0),
             Instruction::Add,
         ];
-        let program = Program::new(&instructions, AstNode::Number(0.0));
+        let program = Program::new(&instructions);
         let result = program.evaluate().unwrap();
         assert_eq!(result, 8.0);
     }
 
     #[test]
     fn test_program_with_named_value() {
-        let mut program = Program::new(
-            &[
-                Instruction::PushNamedValue("x".to_string()),
-                Instruction::PushScalar(2.0),
-                Instruction::Add,
-            ],
-            AstNode::Number(0.0),
-        );
+        let mut program = Program::new(&[
+            Instruction::PushNamedValue("x".to_string()),
+            Instruction::PushScalar(2.0),
+            Instruction::Add,
+        ]);
         program.set_variable("x", 3.0);
         let result = program.evaluate().unwrap();
         assert_eq!(result, 5.0);

@@ -1,9 +1,6 @@
 use std::{iter::Peekable, str::CharIndices};
 
-use crate::{
-    ast::{AstNode, BinaryOp, UnaryOp},
-    program::Program,
-};
+use crate::ast::{AstNode, BinaryOp, UnaryOp};
 
 #[derive(Debug)]
 struct ParserState<'a> {
@@ -302,7 +299,7 @@ fn parse_expression(state: &mut ParserState<'_>) -> Result<AstNode, String> {
     parse_sum(state)
 }
 
-pub fn parse(input: &str) -> Result<Program, String> {
+pub fn parse(input: &str) -> Result<AstNode, String> {
     let mut state = ParserState::new(&input);
     let ast = parse_expression(&mut state);
 
@@ -314,7 +311,7 @@ pub fn parse(input: &str) -> Result<Program, String> {
     }
 
     match ast {
-        Ok(ast) => Ok(Program::new(&Vec::new(), ast)),
+        Ok(ast) => Ok(ast),
         Err(err) => Err(format!(
             "Error at position {}: {}",
             state.cursor_pos().unwrap_or(input.len()),
@@ -325,13 +322,14 @@ pub fn parse(input: &str) -> Result<Program, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
 
     #[test]
     fn test_parse_expression() {
         let input = "3+ 5 -  2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 3.0 + 5.0 - 2.0;
@@ -342,8 +340,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_float() {
         let input = "3.14 + 2.71";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 3.14 + 2.71;
@@ -361,8 +358,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_products() {
         let input = "3 + 5 * 2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 3.0 + 5.0 * 2.0;
@@ -373,8 +369,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_powers() {
         let input = "7 * 2^3 + 4";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 7.0 * 2.0f64.powi(3) + 4.0;
@@ -385,8 +380,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_parentheses() {
         let input = "(3 + 5) * 2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = (3.0 + 5.0) * 2.0;
@@ -397,8 +391,7 @@ mod tests {
     #[test]
     fn test_parse_expression_with_nested_parentheses() {
         let input = "3 + (2 * (5 - 1))^2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 3.0 + (2.0f64 * (5.0f64 - 1.0f64)).powi(2);
@@ -409,8 +402,9 @@ mod tests {
     #[test]
     fn test_parse_expression_with_function_call() {
         let input = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input)
+            .unwrap()
+            .build_program(&HashMap::from([("pi".to_string(), std::f64::consts::PI)]));
 
         let result = program
             .with_variables(&[("x", 1.0), ("y", 1.0)])
@@ -426,8 +420,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression() {
         let input = "- - -(3 + 5)";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = ---(3.0 + 5.0);
@@ -438,8 +431,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression_in_sum() {
         let input = "2 + --5";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 2.0 + --5.0;
@@ -450,8 +442,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression_with_pow() {
         let input = "-3^2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = -(3.0f64.powi(2));
@@ -462,8 +453,7 @@ mod tests {
     #[test]
     fn test_negative_of_expression_with_pow_in_parenthesis() {
         let input = "(-3)^2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = (-3.0f64).powi(2);
@@ -484,8 +474,7 @@ mod tests {
     #[test]
     fn test_right_associativity_of_power() {
         let input = "5 ^ 3 ^ 2";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 5.0f64.powf(3.0f64.powi(2));
@@ -496,8 +485,7 @@ mod tests {
     #[test]
     fn test_multiple_subtraction() {
         let input = "10 - 2 - 7 - -5";
-        let mut program = parse(input).unwrap();
-        program.ast_to_instructions();
+        let program = parse(input).unwrap().build_program(&HashMap::new());
 
         let result = program.evaluate().unwrap();
         let expected = 10.0 - 2.0 - 7.0 - -5.0;
@@ -508,7 +496,7 @@ mod tests {
     #[test]
     fn test_invalid_expression_missing_closing_parenthesis() {
         let input = "3 + (5 - 2";
-        let result: Result<Program, String> = parse(input);
+        let result = parse(input);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Expected closing parenthesis"));
     }

@@ -1,4 +1,6 @@
-use crate::program::ScalarType;
+use std::collections::HashMap;
+
+use crate::program::{Instruction, Program, ScalarType};
 
 pub trait Operator {
     fn precedence(&self) -> u8;
@@ -63,4 +65,59 @@ pub enum AstNode {
         name: String,
         args: Vec<AstNode>,
     },
+}
+
+impl AstNode {
+    fn ast_to_instructions(
+        ast: &AstNode,
+        instructions: &mut Vec<Instruction>,
+        constants: &HashMap<String, ScalarType>,
+    ) {
+        match ast {
+            AstNode::Number(value) => {
+                instructions.push(Instruction::PushScalar(*value));
+            }
+            AstNode::NamedValue(name) => {
+                if let Some(value) = constants.get(name) {
+                    instructions.push(Instruction::PushScalar(*value));
+                } else {
+                    instructions.push(Instruction::PushNamedValue(name.clone()));
+                }
+            }
+            AstNode::UnaryOp { op, expr } => {
+                Self::ast_to_instructions(expr, instructions, constants);
+                match op {
+                    UnaryOp::Negate => instructions.push(Instruction::InvertSign),
+                }
+            }
+            AstNode::BinaryOp { op, lhs, rhs } => {
+                Self::ast_to_instructions(lhs, instructions, constants);
+                Self::ast_to_instructions(rhs, instructions, constants);
+
+                match op {
+                    BinaryOp::Add => instructions.push(Instruction::Add),
+                    BinaryOp::Sub => instructions.push(Instruction::Sub),
+                    BinaryOp::Mul => instructions.push(Instruction::Mul),
+                    BinaryOp::Div => instructions.push(Instruction::Div),
+                    BinaryOp::Pow => instructions.push(Instruction::Pow),
+                }
+            }
+            AstNode::FunctionCall { name, args } => {
+                for arg in args {
+                    Self::ast_to_instructions(arg, instructions, constants);
+                }
+
+                instructions.push(Instruction::CallFunction {
+                    name: name.clone(),
+                    arg_count: args.len(),
+                });
+            }
+        }
+    }
+
+    pub fn build_program(&self, constants: &HashMap<String, ScalarType>) -> Program {
+        let mut instructions = Vec::new();
+        Self::ast_to_instructions(self, &mut instructions, constants);
+        Program::new(&instructions)
+    }
 }
