@@ -211,7 +211,7 @@ fn parse_atom(state: &mut ParserState<'_>) -> Result<AstNode, String> {
 }
 
 fn parse_power(state: &mut ParserState<'_>) -> Result<AstNode, String> {
-    // <power> ::= <atom> { "^" <power> }*
+    // <power> ::= <atom> { "^" <power> }
 
     let mut result = parse_atom(state)?;
 
