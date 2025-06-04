@@ -1,6 +1,6 @@
 use crate::program::{Instruction, Program};
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct ParserState<'a> {
     pos: usize,
     data: &'a [char],
@@ -67,6 +67,10 @@ impl<'a> ParserState<'a> {
 
     fn is_at_end(&self) -> bool {
         self.pos >= self.data.len()
+    }
+
+    fn cursor_pos(&self) -> usize {
+        self.pos
     }
 }
 
@@ -325,14 +329,14 @@ pub fn parse(input: &str) -> Result<Program, String> {
     let mut parser_state = ParserState::new(&input_chars);
 
     if let Err(err) = parse_expression(&mut parser_state, &mut instructions) {
-        return Err(format!("Error at position {}: {}", parser_state.pos, err));
+        return Err(format!("Error at position {}: {}", parser_state.cursor_pos(), err));
     } else {
         if parser_state.is_at_end() {
             Ok(Program::new(&instructions))
         } else {
             return Err(format!(
                 "Error at position {}: Unexpected characters after expression",
-                parser_state.pos
+                parser_state.cursor_pos()
             ));
         }
     }
