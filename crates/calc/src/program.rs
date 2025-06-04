@@ -1,4 +1,4 @@
-use num_traits::{Num, Pow};
+use std::collections::HashMap;
 
 pub type ScalarType = f64;
 
@@ -17,61 +17,91 @@ pub enum Instruction {
     Mul,
     Div,
     Pow,
-    ReadVariable,
-    EvalFunction(u32),
+    InvertSign,
+    ReadNamedValue,
+    EvalFunction(usize),
 }
 
 #[derive(Debug, Clone)]
 pub struct Program {
-    input_variables: std::collections::HashMap<String, f64>,
+    named_values: std::collections::HashMap<String, f64>,
     instructions: Vec<Instruction>,
 }
 
 impl Program {
     pub fn new(instruction: &[Instruction]) -> Self {
+        let named_values = HashMap::from([
+            ("pi".to_string(), std::f64::consts::PI),
+            ("e".to_string(), std::f64::consts::E),
+        ]);
+
         Program {
-            input_variables: std::collections::HashMap::new(),
+            named_values,
             instructions: instruction.to_vec(),
         }
     }
 
-    pub fn set_variable(&mut self, name: &str, value: f64) {
-        self.input_variables.insert(name.to_string(), value);
+    pub fn set_named_value(&mut self, name: &str, value: f64) {
+        self.named_values.insert(name.to_string(), value);
     }
 
-    pub fn with_variables(mut self, variables: &[(&str, f64)]) -> Self {
-        for &(name, value) in variables {
-            self.set_variable(name, value);
+    pub fn with_named_values(mut self, named_values: &[(&str, f64)]) -> Self {
+        for &(name, value) in named_values {
+            self.set_named_value(name, value);
         }
         self
     }
 
-    fn binary_numeric_op<T>(a: T, b: T, op: &Instruction) -> T
-    where
-        T: Num + Pow<T, Output = T>,
-    {
+    fn binary_numeric_op(a: ScalarType, b: ScalarType, op: &Instruction) -> ScalarType {
         match op {
             Instruction::Add => a + b,
             Instruction::Sub => a - b,
             Instruction::Mul => a * b,
             Instruction::Div => a / b,
-            Instruction::Pow => a.pow(b),
+            Instruction::Pow => a.powf(b),
             _ => unimplemented!("Unsupported operation"),
+        }
+    }
+
+    fn eval_function(&self, function_name: &str, args: &[Value]) -> Result<Value, String> {
+        match function_name {
+            "sin" => {
+                if let [Value::Scalar(x)] = args {
+                    Ok(Value::Scalar(x.sin()))
+                } else {
+                    Err("sin function expects one argument".to_string())
+                }
+            }
+            "cos" => {
+                if let [Value::Scalar(x)] = args {
+                    Ok(Value::Scalar(x.cos()))
+                } else {
+                    Err("cos function expects one argument".to_string())
+                }
+            }
+            "tan" => {
+                if let [Value::Scalar(x)] = args {
+                    Ok(Value::Scalar(x.tan()))
+                } else {
+                    Err("tan function expects one argument".to_string())
+                }
+            }
+            _ => Err(format!("Function '{}' not implemented", function_name)),
         }
     }
 
     fn run_instruction(
         &self,
-        instruction: &Instruction,
+        instruction: Instruction,
         stack: &mut Vec<Value>,
     ) -> Result<(), String> {
         match instruction {
             Instruction::PushScalar(value) => {
-                stack.push(Value::Scalar(*value));
+                stack.push(Value::Scalar(value));
                 Ok(())
             }
             Instruction::PushIdentifier(name) => {
-                stack.push(Value::Identifier(name.to_owned()));
+                stack.push(Value::Identifier(name));
                 Ok(())
             }
             Instruction::Add
@@ -84,7 +114,7 @@ impl Program {
 
                 let result = match (a, b) {
                     (Value::Scalar(x), Value::Scalar(y)) => {
-                        Value::Scalar(Self::binary_numeric_op(x, y, instruction))
+                        Value::Scalar(Self::binary_numeric_op(x, y, &instruction))
                     }
                     _ => return Err("Type mismatch for addition".to_string()),
                 };
@@ -92,10 +122,19 @@ impl Program {
 
                 Ok(())
             }
-            Instruction::ReadVariable => {
+            Instruction::InvertSign => {
+                let value = stack.pop().ok_or("Stack underflow")?;
+                if let Value::Scalar(x) = value {
+                    stack.push(Value::Scalar(-x));
+                    Ok(())
+                } else {
+                    Err("Expected a scalar value for negation".to_string())
+                }
+            }
+            Instruction::ReadNamedValue => {
                 let identifier = stack.pop().ok_or("Stack underflow")?;
                 if let Value::Identifier(name) = identifier {
-                    if let Some(value) = self.input_variables.get(&name) {
+                    if let Some(value) = self.named_values.get(&name) {
                         stack.push(Value::Scalar(*value));
                         Ok(())
                     } else {
@@ -105,17 +144,30 @@ impl Program {
                     Err("Expected an identifier on the stack".to_string())
                 }
             }
-            Instruction::EvalFunction(_) => {
-                unimplemented!("Function evaluation not implemented yet");
+            Instruction::EvalFunction(arg_count) => {
+                let args = stack.split_off(stack.len() - arg_count);
+                let function_name = stack.pop().ok_or("Stack underflow")?;
+
+                if let Value::Identifier(function_name) = function_name {
+                    let result = self.eval_function(&function_name, &args)?;
+                    stack.push(result);
+                    Ok(())
+                } else {
+                    Err("First argument must be a function identifier".to_string())
+                }
             }
         }
+    }
+
+    pub fn optimize(&mut self) {
+        
     }
 
     pub fn evaluate(&self) -> Result<Value, String> {
         let mut stack: Vec<Value> = Vec::new();
 
-        for instruction in &self.instructions {
-            self.run_instruction(instruction, &mut stack)?;
+        for instruction in self.instructions.iter() {
+            self.run_instruction(instruction.to_owned(), &mut stack)?;
         }
 
         if let Some(value) = stack.pop() {
@@ -143,14 +195,14 @@ mod tests {
     }
 
     #[test]
-    fn test_program_with_variable() {
+    fn test_program_with_named_value() {
         let mut program = Program::new(&[
             Instruction::PushIdentifier("x".to_string()),
-            Instruction::ReadVariable,
+            Instruction::ReadNamedValue,
             Instruction::PushScalar(2.0),
             Instruction::Add,
         ]);
-        program.set_variable("x", 3.0);
+        program.set_named_value("x", 3.0);
         let result = program.evaluate().unwrap();
         assert_eq!(result, Value::Scalar(5.0));
     }

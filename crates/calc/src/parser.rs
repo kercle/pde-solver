@@ -3,11 +3,11 @@ use crate::program::{Instruction, Program};
 #[derive(Debug, Clone)]
 struct ParserState<'a> {
     pos: usize,
-    data: &'a str,
+    data: &'a [char],
 }
 
 impl<'a> ParserState<'a> {
-    fn new(data: &'a str) -> ParserState<'a> {
+    fn new(data: &'a [char]) -> ParserState<'a> {
         ParserState { pos: 0, data }
     }
 
@@ -58,11 +58,19 @@ impl<'a> ParserState<'a> {
     }
 
     fn current_char(&self) -> Option<char> {
-        self.data.chars().nth(self.pos)
+        if self.is_at_end() {
+            return None;
+        }
+
+        Some(self.data[self.pos])
     }
 
-    fn slice_from_pos_to(&self, end: usize) -> &'a str {
-        &self.data[self.pos..end]
+    fn chars_from_pos_to(&self, end: usize) -> &[char] {
+        if end > self.data.len() {
+            &self.data[self.pos..]
+        } else {
+            &self.data[self.pos..end]
+        }
     }
 
     fn is_at_end(&self) -> bool {
@@ -100,8 +108,8 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
         while new_parser_state.consume_digit() {}
     }
 
-    let number_str = parser_state.slice_from_pos_to(new_parser_state.pos);
-    let parsed_value = number_str.parse::<f64>();
+    let number_str = parser_state.chars_from_pos_to(new_parser_state.pos);
+    let parsed_value = number_str.iter().collect::<String>().parse::<f64>();
 
     if parsed_value.is_err() {
         return false; // Parsing failed
@@ -127,8 +135,10 @@ fn match_identifier(
 
     while new_parser_state.consume_alphanumeric() {}
 
-    let identifier_str = parser_state.slice_from_pos_to(new_parser_state.pos);
-    instructions.push(Instruction::PushIdentifier(identifier_str.to_string()));
+    let identifier_str = parser_state.chars_from_pos_to(new_parser_state.pos);
+    instructions.push(Instruction::PushIdentifier(
+        identifier_str.iter().collect::<String>(),
+    ));
     parser_state.update_from(&new_parser_state);
 
     true
@@ -156,7 +166,7 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
     }
 
     if !new_parser_state.consume_char('(') {
-        instructions.push(Instruction::ReadVariable);
+        instructions.push(Instruction::ReadNamedValue);
         parser_state.update_from(&new_parser_state);
         return true;
     }
@@ -189,14 +199,14 @@ fn match_atom(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruc
     true
 }
 
-fn match_binary_operators(
+fn match_infix_operators(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
     operators: &[(char, Instruction)],
     l_matcher: fn(&mut ParserState<'_>, &mut Vec<Instruction>) -> bool,
     r_matcher: fn(&mut ParserState<'_>, &mut Vec<Instruction>) -> bool,
 ) -> bool {
-    // <sum> ::= <atom> { ("+"|"-") <atom> }*
+    // <sum> ::= <atom> { "op" <atom> }*
 
     let mut new_parser_state = parser_state.clone();
 
@@ -244,7 +254,7 @@ fn match_power(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instru
 
     let operators = vec![('^', Instruction::Pow)];
 
-    match_binary_operators(
+    match_infix_operators(
         parser_state,
         instructions,
         &operators,
@@ -253,17 +263,46 @@ fn match_power(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instru
     )
 }
 
+fn match_signed_power(
+    parser_state: &mut ParserState<'_>,
+    instructions: &mut Vec<Instruction>,
+) -> bool {
+    // <signed_power> ::= { "+" | "-" }* power
+    let mut new_parser_state = parser_state.clone();
+
+    let c = new_parser_state.current_char();
+    if c == Some('+') || c == Some('-') {
+        new_parser_state.advance(1); // Consume the sign
+        new_parser_state.consume_whitespaces();
+
+        if !match_signed_power(&mut new_parser_state, instructions) {
+            return false;
+        }
+
+        instructions.push(Instruction::InvertSign);
+        parser_state.update_from(&new_parser_state);
+        return true; // Successfully matched a negative atom
+    }
+
+    if match_power(&mut new_parser_state, instructions) {
+        parser_state.update_from(&new_parser_state);
+        true
+    } else {
+        false
+    }
+}
+
 fn match_product(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruction>) -> bool {
     // <product> ::= <atom> { ("*"|"/") <atom> }*
 
     let operators = vec![('*', Instruction::Mul), ('/', Instruction::Div)];
 
-    match_binary_operators(
+    match_infix_operators(
         parser_state,
         instructions,
         &operators,
-        match_power,
-        match_power,
+        match_signed_power,
+        match_signed_power,
     )
 }
 
@@ -272,7 +311,7 @@ fn match_sum(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instruct
 
     let operators = vec![('+', Instruction::Add), ('-', Instruction::Sub)];
 
-    match_binary_operators(
+    match_infix_operators(
         parser_state,
         instructions,
         &operators,
@@ -285,9 +324,16 @@ fn match_expression(
     parser_state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> bool {
-    parser_state.consume_whitespaces();
-    if match_sum(parser_state, instructions) {
-        parser_state.consume_whitespaces();
+    // <expression> ::= <sum>
+
+    let mut new_parser_state = parser_state.clone();
+
+    new_parser_state.consume_whitespaces();
+
+    if match_sum(&mut new_parser_state, instructions) {
+        new_parser_state.consume_whitespaces();
+
+        parser_state.update_from(&new_parser_state);
         true
     } else {
         false
@@ -295,8 +341,10 @@ fn match_expression(
 }
 
 pub fn parse_expression(input: &str) -> Result<Program, String> {
+    let input_chars = input.chars().collect::<Vec<_>>();
+
     let mut instructions = Vec::new();
-    let mut parser_state = ParserState::new(input);
+    let mut parser_state = ParserState::new(&input_chars);
 
     if match_expression(&mut parser_state, &mut instructions) {
         Ok(Program::new(&instructions))
@@ -407,6 +455,64 @@ mod tests {
         let input = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)";
         let program = parse_expression(input).unwrap();
 
-        dbg!(&program);
+        let result = program
+            .with_named_values(&[("x", 1.0), ("y", 1.0)])
+            .evaluate()
+            .unwrap();
+
+        if let Value::Scalar(value) = result {
+            assert!(
+                (value
+                    - 5.0 * std::f64::consts::PI.powi(2) / 4.0
+                        * (std::f64::consts::PI / 2.0).cos()
+                        * (std::f64::consts::PI / 2.0).sin())
+                .abs()
+                    < f64::EPSILON
+            );
+        } else {
+            panic!("Expected a float result, got {:?}", result);
+        }
+    }
+
+    #[test]
+    fn test_negative_of_expression() {
+        let input = "- - -(3 + 5)";
+        let program = parse_expression(input).unwrap();
+
+        let result = program.evaluate().unwrap();
+
+        if let Value::Scalar(value) = result {
+            assert!((value + 8.0).abs() < f64::EPSILON);
+        } else {
+            panic!("Expected an integer result, got {:?}", result);
+        }
+    }
+
+    #[test]
+    fn test_negative_of_expression_in_sum() {
+        let input = "2 + --5";
+        let program = parse_expression(input).unwrap();
+
+        let result = program.evaluate().unwrap();
+
+        if let Value::Scalar(value) = result {
+            assert!((value - 7.0).abs() < f64::EPSILON);
+        } else {
+            panic!("Expected an integer result, got {:?}", result);
+        }
+    }
+
+    #[test]
+    fn test_negative_of_expression_with_pow() {
+        let input = "-3^2)";
+        let program = parse_expression(input).unwrap();
+
+        let result = program.evaluate().unwrap();
+
+        if let Value::Scalar(value) = result {
+            assert!((value + 9.0).abs() < f64::EPSILON);
+        } else {
+            panic!("Expected an integer result, got {:?}", result);
+        }
     }
 }
