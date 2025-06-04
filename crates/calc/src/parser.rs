@@ -87,34 +87,44 @@ fn match_number(parser_state: &mut ParserState<'_>, instructions: &mut Vec<Instr
 
     let mut new_parser_state = parser_state.clone();
 
-    let mut found_digit = false;
-    while new_parser_state.consume_digit().is_some() {
-        found_digit = true;
+    let mut matched_string = String::new();
+    while let Some(c) = new_parser_state.consume_digit() {
+        matched_string.push(c);
     }
 
-    if !found_digit {
+    if matched_string.is_empty() {
         return false;
     }
 
     if new_parser_state.consume_char('.').is_some() {
-        while new_parser_state.consume_digit().is_some() {}
+        matched_string.push('.');
+        while let Some(c) = new_parser_state.consume_digit() {
+            matched_string.push(c);
+        }
     }
 
     if new_parser_state
         .consume_pattern(|c| c == 'e' || c == 'E')
         .is_some()
     {
-        new_parser_state.consume_pattern(|c| c == '+' || c == '-');
+        matched_string.push('e');
 
-        if new_parser_state.consume_digit().is_none() {
-            return false;
+        if let Some(c) = new_parser_state.consume_pattern(|c| c == '+' || c == '-') {
+            matched_string.push(c);
         }
 
-        while new_parser_state.consume_digit().is_some() {}
+        if let Some(c) = new_parser_state.consume_digit() {
+            matched_string.push(c);
+        } else {
+            return false; // Must have at least one digit after 'e' or 'E'
+        }
+
+        while let Some(c) = new_parser_state.consume_digit() {
+            matched_string.push(c);
+        }
     }
 
-    let number_str = parser_state.chars_from_pos_to(new_parser_state.pos);
-    let parsed_value = number_str.iter().collect::<String>().parse::<f64>();
+    let parsed_value = matched_string.parse::<f64>();
 
     if parsed_value.is_err() {
         return false; // Parsing failed
