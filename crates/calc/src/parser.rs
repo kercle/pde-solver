@@ -91,7 +91,7 @@ fn parse_number(
     }
 
     if matched_string.is_empty() {
-        return Err("Expected a number, but found none".to_string());
+        return Err("Expected a digit".to_string());
     }
 
     if state.consume_char('.', false).is_some() {
@@ -154,15 +154,56 @@ fn parse_identifier(
     Ok(())
 }
 
+fn parse_named_value_or_function_call(
+    state: &mut ParserState<'_>,
+    instructions: &mut Vec<Instruction>,
+) -> Result<(), String> {
+    // <named_value_or_function_call> ::= <identifier>
+    //    | <identifier> "(" ")"
+    //    | <identifier> "(" <expression> { "," <expression> }* ")"
+
+    if parse_identifier(state, instructions).is_err() {
+        return Err("Expected an number, a nested expression, or an identifier".to_string());
+    }
+
+    if state.consume_char('(', true).is_none() {
+        instructions.push(Instruction::ReadNamedValue);
+        return Ok(());
+    }
+
+    if state.consume_char(')', true).is_some() {
+        instructions.push(Instruction::EvalFunction(0));
+        return Ok(()); // Function call with no arguments
+    }
+
+    parse_expression(state, instructions)?;
+
+    let mut arg_count = 1;
+    loop {
+        if state.consume_char(',', true).is_none() {
+            break; // No more arguments
+        }
+
+        arg_count += 1;
+
+        parse_expression(state, instructions)?;
+    }
+
+    if state.consume_char(')', true).is_none() {
+        return Err("Expected closing parenthesis ')'".to_string());
+    }
+
+    instructions.push(Instruction::EvalFunction(arg_count));
+    Ok(())
+}
+
 fn parse_atom(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
     // <atom> ::= <number>
     //    | "(" <expression> ")"
-    //    | <identifier>
-    //    | <identifier> "(" ")"
-    //    | <identifier> "(" <expression> { "," <expression> }* ")"
+    //    | <named_value_or_function_call>
 
     if state.consume_char('(', true).is_some() {
         parse_expression(state, instructions)?;
@@ -179,39 +220,7 @@ fn parse_atom(
     };
 
     if c.is_alphabetic() {
-        if parse_identifier(state, instructions).is_err() {
-            return Err("Expected an number, a nested expression, or an identifier".to_string());
-        }
-
-        if state.consume_char('(', true).is_none() {
-            instructions.push(Instruction::ReadNamedValue);
-            return Ok(());
-        }
-
-        if state.consume_char(')', true).is_some() {
-            instructions.push(Instruction::EvalFunction(0));
-            return Ok(()); // Function call with no arguments
-        }
-
-        parse_expression(state, instructions)?;
-
-        let mut arg_count = 1;
-        loop {
-            if state.consume_char(',', true).is_none() {
-                break; // No more arguments
-            }
-
-            arg_count += 1;
-
-            parse_expression(state, instructions)?;
-        }
-
-        if state.consume_char(')', true).is_none() {
-            return Err("Expected closing parenthesis ')'".to_string());
-        }
-
-        instructions.push(Instruction::EvalFunction(arg_count));
-        Ok(())
+        parse_named_value_or_function_call(state, instructions)
     } else {
         parse_number(state, instructions)
     }
@@ -221,7 +230,7 @@ fn parse_power(
     state: &mut ParserState<'_>,
     instructions: &mut Vec<Instruction>,
 ) -> Result<(), String> {
-    // <power> ::= <atom> { "^" <atom> }*
+    // <power> ::= <atom> { "^" <power> }*
 
     parse_atom(state, instructions)?;
 
@@ -500,6 +509,20 @@ mod tests {
     }
 
     #[test]
+    fn test_negative_of_expression_with_pow_in_parenthesis() {
+        let input = "(-3)^2";
+        let program = parse(input).unwrap();
+
+        let result = program.evaluate().unwrap();
+
+        if let Value::Scalar(value) = result {
+            assert!((value - 9.0).abs() < f64::EPSILON);
+        } else {
+            panic!("Expected an integer result, got {:?}", result);
+        }
+    }
+
+    #[test]
     fn test_right_associativity_of_power() {
         let input = "2 ^ 3 ^ 2";
         let program = parse(input).unwrap();
@@ -543,7 +566,7 @@ mod tests {
         assert!(
             result
                 .unwrap_err()
-                .contains("Expected a number, but found none")
+                .contains("Expected a digit")
         );
     }
 
