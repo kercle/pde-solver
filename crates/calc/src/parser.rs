@@ -384,7 +384,8 @@ mod tests {
     #[test]
     fn test_parse_expression() {
         let input = "3+ 5 -  2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -398,7 +399,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_float() {
         let input = "3.14 + 2.71";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -419,7 +421,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_products() {
         let input = "3 + 5 * 2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -433,7 +436,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_powers() {
         let input = "7 * 2^3 + 4";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -447,7 +451,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_parentheses() {
         let input = "(3 + 5) * 2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -461,7 +466,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_nested_parentheses() {
         let input = "3 + (2 * (5 - 1))^2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -475,7 +481,8 @@ mod tests {
     #[test]
     fn test_parse_expression_with_function_call() {
         let input = "5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program
             .with_named_values(&[("x", 1.0), ("y", 1.0)])
@@ -499,7 +506,8 @@ mod tests {
     #[test]
     fn test_negative_of_expression() {
         let input = "- - -(3 + 5)";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -513,7 +521,8 @@ mod tests {
     #[test]
     fn test_negative_of_expression_in_sum() {
         let input = "2 + --5";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -527,7 +536,8 @@ mod tests {
     #[test]
     fn test_negative_of_expression_with_pow() {
         let input = "-3^2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -541,7 +551,8 @@ mod tests {
     #[test]
     fn test_negative_of_expression_with_pow_in_parenthesis() {
         let input = "(-3)^2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -565,7 +576,8 @@ mod tests {
     #[test]
     fn test_right_associativity_of_power() {
         let input = "5 ^ 3 ^ 2";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 
@@ -579,7 +591,8 @@ mod tests {
     #[test]
     fn test_multiple_subtraction() {
         let input = "10 - 2 - 7 - -5";
-        let program = parse(input).unwrap();
+        let mut program = parse(input).unwrap();
+        program.ast_to_instructions();
 
         let result = program.evaluate().unwrap();
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::ast::AstNode;
+use crate::ast::{AstNode, BinaryOp, UnaryOp};
 
 pub type ScalarType = f64;
 
@@ -22,11 +22,13 @@ pub enum Instruction {
     InvertSign,
     ReadNamedValue,
     EvalFunction(usize),
+    PushNamedValue(String),
+    Evaluate { name: String, arg_count: usize },
 }
 
 #[derive(Debug, Clone)]
 pub struct Program {
-    named_values: std::collections::HashMap<String, f64>,
+    named_values: std::collections::HashMap<String, ScalarType>,
     instructions: Vec<Instruction>,
     ast: AstNode,
 }
@@ -45,11 +47,11 @@ impl Program {
         }
     }
 
-    pub fn set_named_value(&mut self, name: &str, value: f64) {
+    pub fn set_named_value(&mut self, name: &str, value: ScalarType) {
         self.named_values.insert(name.to_string(), value);
     }
 
-    pub fn with_named_values(mut self, named_values: &[(&str, f64)]) -> Self {
+    pub fn with_named_values(mut self, named_values: &[(&str, ScalarType)]) -> Self {
         for &(name, value) in named_values {
             self.set_named_value(name, value);
         }
@@ -160,6 +162,21 @@ impl Program {
                     Err("First argument must be a function identifier".to_string())
                 }
             }
+            Instruction::PushNamedValue(name) => {
+                if let Some(value) = self.named_values.get(&name) {
+                    stack.push(Value::Scalar(*value));
+                    Ok(())
+                } else {
+                    Err(format!("Named value '{}' not found", name))
+                }
+            }
+            Instruction::Evaluate { name, arg_count } => {
+                let args = stack.split_off(stack.len() - arg_count);
+
+                let result = self.eval_function(&name, &args)?;
+                stack.push(result);
+                Ok(())
+            }
         }
     }
 
@@ -181,6 +198,52 @@ impl Program {
         } else {
             Err("Evaluation did not yield a float result".to_string())
         }
+    }
+
+    fn ast_to_instructions_recursive(&self, ast: &AstNode, instructions: &mut Vec<Instruction>) {
+        match ast {
+            AstNode::Number(value) => {
+                instructions.push(Instruction::PushScalar(*value));
+            }
+            AstNode::NamedValue(name) => {
+                instructions.push(Instruction::PushNamedValue(name.clone()));
+            }
+            AstNode::UnaryOp { op, expr } => {
+                self.ast_to_instructions_recursive(expr, instructions);
+                match op {
+                    UnaryOp::Negate => instructions.push(Instruction::InvertSign),
+                }
+            }
+            AstNode::BinaryOp { op, lhs, rhs } => {
+                self.ast_to_instructions_recursive(lhs, instructions);
+                self.ast_to_instructions_recursive(rhs, instructions);
+
+                match op {
+                    BinaryOp::Add => instructions.push(Instruction::Add),
+                    BinaryOp::Sub => instructions.push(Instruction::Sub),
+                    BinaryOp::Mul => instructions.push(Instruction::Mul),
+                    BinaryOp::Div => instructions.push(Instruction::Div),
+                    BinaryOp::Pow => instructions.push(Instruction::Pow),
+                }
+            }
+            AstNode::FunctionCall { name, args } => {
+                for arg in args {
+                    self.ast_to_instructions_recursive(arg, instructions);
+                }
+
+                instructions.push(Instruction::Evaluate {
+                    name: name.clone(),
+                    arg_count: args.len(),
+                });
+            }
+        }
+    }
+
+    pub fn ast_to_instructions(&mut self) {
+        let mut instructions = Vec::new();
+        self.ast_to_instructions_recursive(&self.ast, &mut instructions);
+
+        self.instructions = instructions;
     }
 }
 

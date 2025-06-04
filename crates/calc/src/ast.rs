@@ -1,3 +1,4 @@
+use crate::program::ScalarType;
 
 pub trait Operator {
     fn precedence(&self) -> u8;
@@ -47,7 +48,7 @@ impl Operator for BinaryOp {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AstNode {
-    Number(f64),
+    Number(ScalarType),
     NamedValue(String),
     UnaryOp {
         op: UnaryOp,
