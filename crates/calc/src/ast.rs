@@ -68,6 +68,10 @@ pub enum AstNode {
 }
 
 impl AstNode {
+    pub fn is_numeric(&self) -> bool {
+        matches!(self, AstNode::Number(_))
+    }
+
     fn fancy_name(name: &str) -> String {
         match name {
             "alpha" => "\\alpha".to_string(),
@@ -98,29 +102,41 @@ impl AstNode {
         }
     }
 
-    fn ast_to_latex(ast: &AstNode, parent_precedence: u8) -> String {
+    fn ast_to_latex(ast: &AstNode, parent_precedence: Option<u8>) -> String {
         match ast {
             AstNode::Number(value) => value.to_string(),
             AstNode::NamedValue(name) => Self::fancy_name(name),
             AstNode::UnaryOp { op, expr } => {
-                let expr_str = Self::ast_to_latex(expr, op.precedence());
+                let expr_str = Self::ast_to_latex(expr, Some(op.precedence()));
                 match op {
                     UnaryOp::Negate => format!("-{}", expr_str),
                 }
             }
             AstNode::BinaryOp { op, lhs, rhs } => {
-                let lhs_str = Self::ast_to_latex(lhs, op.precedence());
-                let rhs_str = Self::ast_to_latex(rhs, op.precedence());
+                let precedence = if *op == BinaryOp::Div {
+                    None // For fractions we don't want parentheses
+                } else {
+                    Some(op.precedence())
+                };
+
+                let lhs_str = Self::ast_to_latex(lhs, precedence);
+                let rhs_str = Self::ast_to_latex(rhs, precedence);
 
                 let sub_tree_disp = match op {
                     BinaryOp::Add => format!("{} + {}", lhs_str, rhs_str),
                     BinaryOp::Sub => format!("{} - {}", lhs_str, rhs_str),
-                    BinaryOp::Mul => format!("{} \\cdot {}", lhs_str, rhs_str),
+                    BinaryOp::Mul => {
+                        if lhs.is_numeric() && rhs.is_numeric() {
+                            format!("{} \\cdot {}", lhs_str, rhs_str)
+                        } else {
+                            format!("{} {}", lhs_str, rhs_str)
+                        }
+                    }
                     BinaryOp::Div => format!("\\frac{{{}}}{{{}}}", lhs_str, rhs_str),
                     BinaryOp::Pow => format!("{}^{{{}}}", lhs_str, rhs_str),
                 };
 
-                if parent_precedence > op.precedence() {
+                if parent_precedence > precedence && precedence.is_some() {
                     format!("\\left({}\\right)", sub_tree_disp)
                 } else {
                     sub_tree_disp
@@ -130,14 +146,25 @@ impl AstNode {
                 let mut args_disp = Vec::new();
 
                 for arg in args {
-                    args_disp.push(Self::ast_to_latex(arg, 0));
+                    args_disp.push(Self::ast_to_latex(arg, None));
                 }
 
-                format!(
-                    "\\operatorname{{{}}}\\left({}\\right)",
-                    name,
-                    args_disp.join(", ")
-                )
+                let mut lbracket = "\\left(".to_string();
+                let mut rbracket = "\\right)".to_string();
+
+                let name = match name.as_str() {
+                    "sin" => "\\sin".to_string(),
+                    "cos" => "\\cos".to_string(),
+                    "tan" => "\\tan".to_string(),
+                    "sqrt" => {
+                        lbracket = "{".to_string();
+                        rbracket = "}".to_string();
+                        "\\sqrt".to_string()
+                    }
+                    _ => format!("\\operatorname{{{}}}", name),
+                };
+
+                format!("{name}{lbracket}{}{rbracket}", args_disp.join(", "))
             }
         }
     }
@@ -190,7 +217,7 @@ impl AstNode {
     }
 
     pub fn to_latex(&self) -> String {
-        Self::ast_to_latex(self, 0)
+        Self::ast_to_latex(self, None)
     }
 
     pub fn build_program(&self, constants: &HashMap<String, ScalarType>) -> Program {

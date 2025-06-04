@@ -1,8 +1,5 @@
 import './index.css';
-import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Zero.woff';
-import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Main-Regular.woff';
-import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Math-Italic.woff';
-
+import './fonts.js';
 
 window.MathJax = {
   tex: {

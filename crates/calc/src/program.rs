@@ -73,29 +73,32 @@ impl Program {
         function_name: &str,
         args: &[ScalarType],
     ) -> Result<ScalarType, String> {
-        match function_name {
-            "sin" => {
-                if let [x] = args {
-                    Ok(x.sin())
-                } else {
-                    Err("sin function expects one argument".to_string())
-                }
+        if let [x] = args {
+            match function_name {
+                "sqrt" =>  Ok(x.sqrt()),
+                "abs" => Ok(x.abs()),
+                "log" => Ok(x.ln()),
+                "exp" => Ok(x.exp()),
+                "sin" => Ok(x.sin()),
+                "cos" => Ok(x.cos()),
+                "tan" => Ok(x.tan()),
+                "asin" => Ok(x.asin()),
+                "acos" => Ok(x.acos()),
+                "atan" => Ok(x.atan()),
+                "sinh" => Ok(x.sinh()),
+                "cosh" => Ok(x.cosh()),
+                "tanh" => Ok(x.tanh()),
+                "asinh" => Ok(x.asinh()),
+                "acosh" => Ok(x.acosh()),
+                "atanh" => Ok(x.atanh()),
+                "floor" => Ok(x.floor()),
+                "ceil" => Ok(x.ceil()),
+                "round" => Ok(x.round()),
+                "signum" => Ok(x.signum()),
+                _ => Err(format!("Function '{}' not implemented", function_name))
             }
-            "cos" => {
-                if let [x] = args {
-                    Ok(x.cos())
-                } else {
-                    Err("cos function expects one argument".to_string())
-                }
-            }
-            "tan" => {
-                if let [x] = args {
-                    Ok(x.tan())
-                } else {
-                    Err("tan function expects one argument".to_string())
-                }
-            }
-            _ => Err(format!("Function '{}' not implemented", function_name)),
+        } else {
+            Err("sin function expects one argument".to_string())
         }
     }
 
