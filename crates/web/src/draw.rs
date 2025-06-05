@@ -1,6 +1,6 @@
 use math::linalg::Vec3;
 use wasm_bindgen::JsValue;
-use web_sys::{js_sys, WebGl2RenderingContext, WebGlProgram};
+use web_sys::{WebGl2RenderingContext, WebGlProgram, js_sys};
 
 use crate::renderer::Renderer;
 
@@ -114,17 +114,28 @@ impl DrawableObject for TriangleBuffer {
 
 pub struct LineBuffer {
     vertices: Vec<Vec3<f64>>,
+    line_width: f32,
 }
+
 impl LineBuffer {
     pub fn from_slice(vertices: &[Vec3<f64>]) -> Self {
         Self {
             vertices: vertices.to_vec(),
+            line_width: 1.0,
         }
     }
+
+    pub fn with_line_width(mut self, line_width: f32) -> Self {
+        self.line_width = line_width;
+        self
+    }
 }
+
 impl DrawableObject for LineBuffer {
     fn draw(&self, renderer: &Renderer, program: &WebGlProgram) -> Result<(), JsValue> {
         let ctx = renderer.get_context();
+
+        ctx.line_width(self.line_width);
 
         let buffer = ctx.create_buffer().ok_or("Failed to create buffer")?;
         ctx.bind_buffer(WebGl2RenderingContext::ARRAY_BUFFER, Some(&buffer));

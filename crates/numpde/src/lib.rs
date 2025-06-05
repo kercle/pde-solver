@@ -28,10 +28,16 @@ pub mod d2 {
         (transform_matrix, shift_vector)
     }
 
-    pub struct PoissonProblem<'a, T: Float> {
+    pub struct AdvectionDiffusionProblems<'a, T: Float> {
+        // α∇²u + β·∇u = f
+        // u = g on ∂Ω
         mesh: TriangleMesh<Vec2<T>>,
         source_function: Box<dyn Fn(Vec2<T>) -> T + 'a>,
         boundary_function: Box<dyn Fn(Vec2<T>) -> T + 'a>,
+
+        // parameters:
+        alpha: T,
+        beta: Vec2<T>,
 
         // precomputed data:
         quadrature_data: Vec<(T, T, T)>, // xnod, ynod, weight
@@ -40,9 +46,11 @@ pub mod d2 {
         dy_shape_data: Vec<<Shape1<T> as ShapeFunction<T>>::OutputType>, // shape function derivatives in y
     }
 
-    impl<'a, T: Float + 'static> PoissonProblem<'a, T> {
+    impl<'a, T: Float + 'static> AdvectionDiffusionProblems<'a, T> {
         pub fn new(
             mesh: TriangleMesh<Vec2<T>>,
+            alpha: T,
+            beta: Vec2<T>,
             source_function: impl Fn(Vec2<T>) -> T + 'a,
             boundary_function: impl Fn(Vec2<T>) -> T + 'a,
         ) -> Self {
@@ -79,10 +87,13 @@ pub mod d2 {
                 })
                 .collect();
 
-            PoissonProblem {
+            AdvectionDiffusionProblems {
                 mesh,
                 source_function: Box::new(source_function),
                 boundary_function: Box::new(boundary_function),
+
+                alpha,
+                beta,
 
                 quadrature_data,
                 shape_data: sh,
@@ -129,7 +140,11 @@ pub mod d2 {
                             let dyshi = self.dy_shape_data[k][i];
                             let gradshi = mat_t_trans_inv * Vec2::new(dxshi, dyshi);
 
-                            a[(jj, ii)] = a[(jj, ii)] + gradshi.dot(&gradshj) * dv;
+                            let diffusion_contrib = self.alpha * gradshi.dot(&gradshj);
+                            let advection_contrib = self.beta.dot(&gradshi) * self.shape_data[k][j];
+
+                            let contrib = (diffusion_contrib + advection_contrib) * dv;
+                            a[(jj, ii)] = a[(jj, ii)] + contrib;
                         }
 
                         b[jj] = b[jj] + src * self.shape_data[k][j] * dv;
@@ -137,7 +152,7 @@ pub mod d2 {
                 }
             }
 
-            let mut b_correction = VecN::<T>::zeros(dimu); // Placeholder for boundary condition correction
+            let mut b_correction = VecN::<T>::zeros(dimu);
             for idx in self.mesh.iter_boundary_indices() {
                 let p = self
                     .mesh
@@ -288,8 +303,10 @@ pub mod d2 {
                 &crate::reference_data::femp1_poisson::meshes::E1,
             );
 
-            let poisson_problem = PoissonProblem::new(
+            let poisson_problem = AdvectionDiffusionProblems::new(
                 mesh,
+                1.0,
+                Vec2::new(0.0, 0.0),
                 |p| -2.0 * (p.x.pow(2) + p.y.pow(2) - 2.0), // -2(x²+y²-2)
                 |_| 0.0,                                    // Dirichlet boundary condition
             );

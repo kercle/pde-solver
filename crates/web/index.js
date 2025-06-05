@@ -109,10 +109,10 @@ import('./pkg').then(wasm => {
   });
 
   const editFunction = (display_elem_id, input_elem_id) => {
-    const p = document.getElementById(display_elem_id);
+    const disp = document.getElementById(display_elem_id);
     const input = document.getElementById(input_elem_id);
 
-    p.style.display = 'none';
+    disp.style.display = 'none';
     input.style.display = '';
 
     input.focus();
@@ -120,8 +120,10 @@ import('./pkg').then(wasm => {
   }
 
   const submitFunction = (func, display_elem_id, input_elem_id) => {
-    const p = document.getElementById(display_elem_id);
+    const disp = document.getElementById(display_elem_id);
     const input = document.getElementById(input_elem_id);
+
+    const latex_elem = disp.querySelector('div[name="latex-code"]');
 
     try {
       let rendered_formula = "\\text{Invalid function}";
@@ -131,18 +133,26 @@ import('./pkg').then(wasm => {
         rendered_formula = wasm.render_with_boundary_function(renderer, scene, input.value);
       }
 
-      p.classList.remove('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
-      p.innerHTML = `$$${func}(x,y) = ${rendered_formula}$$`;
+      disp.classList.remove('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
+      latex_elem.innerHTML = `$$${func}(x,y) = ${rendered_formula}$$`;
     } catch (e) {
-      p.classList.add('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
-      p.innerHTML = `${e}`;
+      disp.classList.add('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
+      latex_elem.innerHTML = `${e}`;
       console.error(e);
     }
 
     input.style.display = 'none';
-    p.style.display = '';
+    disp.style.display = '';
     if (window.MathJax) MathJax.typesetPromise();
   };
+
+  const updateAlphaBeta = () => {
+    const alpha = document.getElementById('alpha-input').value;
+    const beta_x = document.getElementById('beta-x-input').value;
+    const beta_y = document.getElementById('beta-y-input').value;
+
+    wasm.update_alpha_beta(renderer, scene, alpha, beta_x, beta_y);
+  }
 
   document.getElementById('source-function-input').addEventListener('blur', (_) => {
     submitFunction(Function.SourceFunction, 'source-function-display', 'source-function-input');
@@ -185,4 +195,8 @@ import('./pkg').then(wasm => {
   document.getElementById('custom-c').addEventListener('change', (event) => {
     wasm.update_custom_variable(renderer, scene, 'c', event.target.value);
   });
+
+  document.getElementById('alpha-input').addEventListener('change', updateAlphaBeta);
+  document.getElementById('beta-x-input').addEventListener('change', updateAlphaBeta);
+  document.getElementById('beta-y-input').addEventListener('change', updateAlphaBeta);
 }).catch(console.error);

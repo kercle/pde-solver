@@ -11,7 +11,7 @@ use math::{
     linalg::{Vec2, Vec3},
     mesh::{Triangle, TriangleMesh},
 };
-use numpde::d2::PoissonProblem;
+use numpde::d2::AdvectionDiffusionProblems;
 use wasm_bindgen::prelude::*;
 
 use renderer::Renderer;
@@ -71,9 +71,12 @@ pub struct TestScene {
     boundary_function: CustomFunction,
     solution: Vec<f64>,
 
-    pub custom_a: f64,
-    pub custom_b: f64,
-    pub custom_c: f64,
+    alpha: f64,
+    beta: Vec2<f64>,
+
+    custom_a: f64,
+    custom_b: f64,
+    custom_c: f64,
 }
 
 impl TestScene {
@@ -171,7 +174,26 @@ impl TestScene {
 
         let shader = renderer.use_shader("shader")?;
         shader.set_color("color", 0.0, 0.0, 0.0, 1.0);
-        renderer.draw_obj(&LineBuffer::from_slice(&vertices), &self.camera, shader)
+        renderer.draw_obj(&LineBuffer::from_slice(&vertices), &self.camera, shader)?;
+
+        let omega_boundary_vertices = vec![
+            Vec3::new(xbounds.0, 0.0, zbounds.0),
+            Vec3::new(xbounds.1, 0.0, zbounds.0),
+            Vec3::new(xbounds.1, 0.0, zbounds.0),
+            Vec3::new(xbounds.1, 0.0, zbounds.1),
+            Vec3::new(xbounds.1, 0.0, zbounds.1),
+            Vec3::new(xbounds.0, 0.0, zbounds.1),
+            Vec3::new(xbounds.0, 0.0, zbounds.1),
+            Vec3::new(xbounds.0, 0.0, zbounds.0),
+        ];
+
+        let shader = renderer.use_shader("shader")?;
+        shader.set_color("color", 0.0, 0.0, 0.0, 1.0);
+        renderer.draw_obj(
+            &LineBuffer::from_slice(&omega_boundary_vertices).with_line_width(2.0),
+            &self.camera,
+            shader,
+        )
     }
 
     fn draw(&self, renderer: &Renderer) -> Result<(), JsValue> {
@@ -181,14 +203,16 @@ impl TestScene {
         // self.plot_function(renderer, &|_x, _y| 0.0)?;
 
         self.plot_values(renderer, &self.solution)?;
-        self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0))?;
+        self.draw_coordinate_system(renderer, (-1.0, 1.0), (-1.0, 1.0), (-1.0, 1.0))?;
 
         Ok(())
     }
 
     fn update_solution(&mut self) -> Result<(), JsValue> {
-        let poisson_problem = PoissonProblem::new(
+        let poisson_problem = AdvectionDiffusionProblems::new(
             self.mesh.clone(),
+            self.alpha,
+            self.beta,
             self.source_function.callable(self.get_custom_variables()),
             self.boundary_function.callable(self.get_custom_variables()),
         );
@@ -264,8 +288,10 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
 
     let source_function = CustomFunction::new("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
     let boundary_function = CustomFunction::new("0").unwrap();
-    let poisson_problem = PoissonProblem::new(
+    let poisson_problem = AdvectionDiffusionProblems::new(
         mesh.clone(),
+        1.0,
+        Vec2::new(0.0, 0.0),
         source_function.callable(Vec::new()),
         |_| 0.0,
     );
@@ -278,6 +304,8 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         source_function,
         boundary_function,
         solution: solution.as_slice().to_vec(),
+        alpha: 1.0,
+        beta: Vec2::new(0.0, 0.0),
         custom_a: 0.0,
         custom_b: 0.0,
         custom_c: 0.0,
@@ -423,6 +451,22 @@ pub fn render_with_boundary_function(
     scene.set_boundary_function(boundary_function)?;
     scene.draw(renderer)?;
     Ok(scene.boundary_function.latex_representation.clone())
+}
+
+#[wasm_bindgen]
+pub fn update_alpha_beta(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    alpha: f64,
+    beta_x: f64,
+    beta_y: f64,
+) -> Result<(), JsValue> {
+    scene.alpha = alpha;
+    scene.beta = Vec2::new(beta_x, beta_y);
+
+    scene.update_solution()?;
+    scene.draw(renderer)?;
+    Ok(())
 }
 
 #[wasm_bindgen]
