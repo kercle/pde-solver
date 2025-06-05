@@ -21,3 +21,6 @@ import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Typewriter-Regular.woff';
 import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Vector-Bold.woff';
 import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Vector-Regular.woff';
 import 'mathjax/es5/output/chtml/fonts/woff-v2/MathJax_Zero.woff';
+
+import '@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2';
+import '@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf';

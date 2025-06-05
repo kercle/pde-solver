@@ -5,6 +5,7 @@
     "serve": "webpack serve"
   },
   "devDependencies": {
+    "@fortawesome/fontawesome-free": "^6.7.2",
     "@tailwindcss/cli": "^4.1.8",
     "@wasm-tool/wasm-pack-plugin": "1.5.0",
     "css-loader": "^7.1.2",
