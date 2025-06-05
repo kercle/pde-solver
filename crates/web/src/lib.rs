@@ -20,13 +20,13 @@ use crate::camera::Projection;
 
 type SourceFn2d = Box<dyn Fn(Vec2<f64>) -> f64>;
 
-struct SourceFunction {
+struct CustomFunction {
     program: Program,
     input_string: String,
     latex_representation: String,
 }
 
-impl SourceFunction {
+impl CustomFunction {
     fn new(source: &str) -> Result<Self, String> {
         let ast = parser::parse(source)?;
         let program = ast.build_program(&HashMap::from([
@@ -64,7 +64,8 @@ pub struct TestScene {
     camera: LookAtTargetCamera,
 
     mesh: TriangleMesh<Vec2<f64>>,
-    source_function: SourceFunction,
+    source_function: CustomFunction,
+    boundary_function: CustomFunction,
     solution: Vec<f64>,
 
     pub red: f64,
@@ -181,6 +182,42 @@ impl TestScene {
 
         Ok(())
     }
+
+    fn update_solution(&mut self) -> Result<(), JsValue> {
+        let poisson_problem = PoissonProblem::new(
+            self.mesh.clone(),
+            self.source_function.callable(),
+            self.boundary_function.callable(),
+        );
+        let solution = poisson_problem.solve(1.0e-6, 1000)?;
+
+        self.solution = solution.as_slice().to_vec();
+        Ok(())
+    }
+
+    fn set_source_function(&mut self, source_function: String) -> Result<(), JsValue> {
+        if self.source_function.input_string == source_function {
+            return Ok(());
+        }
+
+        self.source_function =
+            CustomFunction::new(&source_function).map_err(|e| JsValue::from_str(&e.to_string()))?;
+
+        self.update_solution()?;
+        Ok(())
+    }
+
+    fn set_boundary_function(&mut self, boundary_function: String) -> Result<(), JsValue> {
+        if self.boundary_function.input_string == boundary_function {
+            return Ok(());
+        }
+
+        self.boundary_function = CustomFunction::new(&boundary_function)
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+
+        self.update_solution()?;
+        Ok(())
+    }
 }
 
 #[wasm_bindgen]
@@ -218,7 +255,8 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         &numpde::reference_data::femp1_poisson::meshes::E4,
     );
 
-    let source_function = SourceFunction::new("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
+    let source_function = CustomFunction::new("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
+    let boundary_function = CustomFunction::new("0").unwrap();
     let poisson_problem = PoissonProblem::new(mesh.clone(), source_function.callable(), |_| 0.0);
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
@@ -227,6 +265,7 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         camera,
         mesh,
         source_function,
+        boundary_function,
         solution: solution.as_slice().to_vec(),
         red,
         green,
@@ -347,12 +386,8 @@ pub fn render_with_mesh(
         _ => return Err(JsValue::from_str("Unknown mesh type")),
     };
 
-    let poisson_problem =
-        PoissonProblem::new(mesh.clone(), scene.source_function.callable(), |_| 0.0);
-    let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
-
     scene.mesh = mesh;
-    scene.solution = solution.as_slice().to_vec();
+    scene.update_solution()?;
 
     scene.draw(renderer)
 }
@@ -363,21 +398,18 @@ pub fn render_with_source_function(
     scene: &mut TestScene,
     source_function: String,
 ) -> Result<String, JsValue> {
-    if scene.source_function.input_string == source_function {
-        return Ok(scene.source_function.latex_representation.clone());
-    }
-
-    scene.source_function =
-        SourceFunction::new(&source_function).map_err(|e| JsValue::from_str(&e.to_string()))?;
-
-    let poisson_problem =
-        PoissonProblem::new(scene.mesh.clone(), scene.source_function.callable(), |_| {
-            0.0
-        });
-    let solution = poisson_problem.solve(1.0e-6, 1000)?;
-
-    scene.solution = solution.as_slice().to_vec();
+    scene.set_source_function(source_function)?;
     scene.draw(renderer)?;
-
     Ok(scene.source_function.latex_representation.clone())
+}
+
+#[wasm_bindgen]
+pub fn render_with_boundary_function(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    boundary_function: String,
+) -> Result<String, JsValue> {
+    scene.set_boundary_function(boundary_function)?;
+    scene.draw(renderer)?;
+    Ok(scene.boundary_function.latex_representation.clone())
 }
