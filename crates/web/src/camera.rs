@@ -5,6 +5,12 @@ pub trait Camera {
     fn get_projection_matrix(&self) -> Mat4<f32>;
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Projection {
+    Perspective,
+    Orthographic,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct LookAtTargetCamera {
     target: Vec3<f32>,
@@ -14,6 +20,7 @@ pub struct LookAtTargetCamera {
     fov: f32,
     width: f32,
     height: f32,
+    projection: Projection,
 }
 
 impl LookAtTargetCamera {
@@ -34,6 +41,7 @@ impl LookAtTargetCamera {
             fov,
             width,
             height,
+            projection: Projection::Perspective,
         }
     }
 
@@ -69,6 +77,48 @@ impl LookAtTargetCamera {
 
         self.set_position(target + new_delta_pos);
     }
+
+    fn get_perspective_matrix(&self) -> Mat4<f32> {
+        let aspect_ratio = self.width / self.height;
+        let f = 1.0 / (self.fov * 0.5).tan();
+        let range_inv = 1.0 / (self.near - self.far);
+
+        Mat4::from([
+            [f / aspect_ratio, 0.0, 0.0, 0.0],
+            [0.0, f, 0.0, 0.0],
+            [0.0, 0.0, (self.near + self.far) * range_inv, -1.0],
+            [0.0, 0.0, self.near * self.far * range_inv * 2.0, 0.0],
+        ])
+    }
+
+    fn get_orthographic_matrix(&self) -> Mat4<f32> {
+        let zoom = 3.0 / (self.position - self.target).norm_l2();
+
+        let left = -self.width / 2.0;
+        let right = self.width / 2.0;
+        let bottom = -self.height / 2.0;
+        let top = self.height / 2.0;
+
+        Mat4::from([
+            [zoom / (right - left), 0.0, 0.0, 0.0],
+            [0.0, zoom / (top - bottom), 0.0, 0.0],
+            [0.0, 0.0, -zoom / (self.far - self.near), 0.0],
+            [
+                -(right + left) / (right - left),
+                -(top + bottom) / (top - bottom),
+                -(self.far + self.near) / (self.far - self.near),
+                1.0,
+            ],
+        ])
+    }
+
+    pub fn set_projection(&mut self, projection: Projection) {
+        self.projection = projection;
+    }
+
+    pub fn get_projection(&self) -> Projection {
+        self.projection
+    }
 }
 
 impl Camera for LookAtTargetCamera {
@@ -91,15 +141,9 @@ impl Camera for LookAtTargetCamera {
     }
 
     fn get_projection_matrix(&self) -> Mat4<f32> {
-        let aspect_ratio = self.width / self.height;
-        let f = 1.0 / (self.fov * 0.5).tan();
-        let range_inv = 1.0 / (self.near - self.far);
-
-        Mat4::from([
-            [f / aspect_ratio, 0.0, 0.0, 0.0],
-            [0.0, f, 0.0, 0.0],
-            [0.0, 0.0, (self.near + self.far) * range_inv, -1.0],
-            [0.0, 0.0, self.near * self.far * range_inv * 2.0, 0.0],
-        ])
+        match self.projection {
+            Projection::Perspective => self.get_perspective_matrix(),
+            Projection::Orthographic => self.get_orthographic_matrix(),
+        }
     }
 }

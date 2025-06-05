@@ -84,25 +84,55 @@ import('./pkg').then(wasm => {
     isDragging = false;
   });
 
-  // Sidebar controls:
+  // 3D View menu:
   // =================
 
   document.getElementById('reset-view').addEventListener('click', () => {
     wasm.reset_view(renderer, scene);
   });
 
+  document.getElementById('toggle-projection').addEventListener('click', () => {
+    wasm.toggle_projection(renderer, scene);
+  });
+
+
+  // Sidebar controls:
+  // =================
+
+  const Function = {
+    SourceFunction: "f",
+    BoundaryFunction: "g",
+  };
+
   document.getElementById('mesh-select').addEventListener('change', (event) => {
     wasm.render_with_mesh(renderer, scene, event.target.value);
   });
 
-  const submitSourceFunction = () => {
-    const p = document.getElementById('source-function-display');
-    const input = document.getElementById('source-function-input');
+  const editFunction = (display_elem_id, input_elem_id) => {
+    const p = document.getElementById(display_elem_id);
+    const input = document.getElementById(input_elem_id);
+
+    p.style.display = 'none';
+    input.style.display = '';
+
+    input.focus();
+    input.select();
+  }
+
+  const submitFunction = (func, display_elem_id, input_elem_id) => {
+    const p = document.getElementById(display_elem_id);
+    const input = document.getElementById(input_elem_id);
 
     try {
-      let rendered_formula = wasm.render_with_source_function(renderer, scene, input.value);
+      let rendered_formula = "\\text{Invalid function}";
+      if (func == Function.SourceFunction) {
+        rendered_formula = wasm.render_with_source_function(renderer, scene, input.value);
+      } else {
+        rendered_formula = wasm.render_with_boundary_function(renderer, scene, input.value);
+      }
+
       p.classList.remove('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
-      p.innerHTML = `$$f(x,y) = ${rendered_formula}$$`;
+      p.innerHTML = `$$${func}(x,y) = ${rendered_formula}$$`;
     } catch (e) {
       p.classList.add('border', 'border-red-500', 'bg-red-100', 'text-red-700', 'p-2');
       p.innerHTML = `${e}`;
@@ -115,24 +145,32 @@ import('./pkg').then(wasm => {
   };
 
   document.getElementById('source-function-input').addEventListener('blur', (_) => {
-    submitSourceFunction();
+    submitFunction(Function.SourceFunction, 'source-function-display', 'source-function-input');
   });
 
   document.getElementById('source-function-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      submitSourceFunction();
+      submitFunction(Function.SourceFunction, 'source-function-display', 'source-function-input');
     }
   });
 
   document.getElementById('source-function-display').addEventListener('click', () => {
-    const p = document.getElementById('source-function-display');
-    const input = document.getElementById('source-function-input');
+    editFunction('source-function-display', 'source-function-input');
+  });
 
-    p.style.display = 'none';
-    input.style.display = '';
+  document.getElementById('boundary-function-input').addEventListener('blur', (_) => {
+    submitFunction(Function.BoundaryFunction, 'boundary-function-display', 'boundary-function-input');
+  });
 
-    input.focus();
-    input.select();
+  document.getElementById('boundary-function-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitFunction(Function.BoundaryFunction, 'boundary-function-display', 'boundary-function-input');
+    }
+  });
+
+  document.getElementById('boundary-function-display').addEventListener('click', () => {
+    editFunction('boundary-function-display', 'boundary-function-input');
   });
 }).catch(console.error);

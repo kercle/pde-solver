@@ -16,6 +16,8 @@ use wasm_bindgen::prelude::*;
 
 use renderer::Renderer;
 
+use crate::camera::Projection;
+
 type SourceFn2d = Box<dyn Fn(Vec2<f64>) -> f64>;
 
 struct SourceFunction {
@@ -296,6 +298,18 @@ pub fn rotate_camera(
 pub fn reset_view(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
     scene.camera.set_position(Vec3::new(1.8, 1.8, -3.0));
     scene.draw(renderer)
+}
+
+#[wasm_bindgen]
+pub fn toggle_projection(renderer: &mut Renderer, scene: &mut TestScene) -> Result<(), JsValue> {
+    if scene.camera.get_projection() == Projection::Orthographic {
+        scene.camera.set_projection(Projection::Perspective);
+    } else {
+        scene.camera.set_projection(Projection::Orthographic);
+    }
+    scene.draw(renderer)?;
+
+    Ok(())
 }
 
 #[wasm_bindgen]
