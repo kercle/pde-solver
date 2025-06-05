@@ -46,6 +46,10 @@ vec3 zColor(float z) {
 }
 
 void main() {
+    const float brightness = 1.0;
+
     vec3 heightColor = zColor(vPosition.y);
-    outColor = vec4(vec3(edgeFactor()) * heightColor, 1.0);
+    vec3 resultColor = vec3(edgeFactor()) * heightColor;
+    float max_value = max(max(resultColor.r, resultColor.g), resultColor.b);
+    outColor = vec4(resultColor, 1.0) / brightness + (1.0 - 1.0 / brightness);
 }

@@ -58,14 +58,45 @@
         </div>
       </div>
 
-      <select class="select w-full" id="mesh-select">
-        <option disabled selected>Pick a triangle mesh...</option>
-        <option value="P1">Reference Mesh 1</option>
-        <option value="P2">Reference Mesh 2</option>
-        <option value="P3">Reference Mesh 3</option>
-        <option value="P4">Reference Mesh 4</option>
-        <option value="P5">Reference Mesh 5</option>
-      </select>
+      <div class="card bg-base-100 shadow-sm">
+        <div class="card-body">
+          <h2 class="text-l font-bold text-primary">Configuration</h2>
+          <label class="input w-full">
+            $\varepsilon=$
+            <input type="number" class="grow" value="1" />
+          </label>
+          <label class="input w-full">
+            $|\vec{\beta}|=$
+            <input type="number" class="grow" value="0" min="0" />
+          </label>
+          <select class="select w-full" id="mesh-select">
+            <option disabled selected>Triangle mesh</option>
+            <option value="P1">Reference Mesh 1</option>
+            <option value="P2">Reference Mesh 2</option>
+            <option value="P3">Reference Mesh 3</option>
+            <option value="P4">Reference Mesh 4</option>
+            <option value="P5">Reference Mesh 5</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card bg-base-100 shadow-sm">
+        <div class="card-body">
+          <h2 class="text-l font-bold text-primary">Custom variables</h2>
+          <label class="input w-full">
+            $a=$
+            <input type="number" class="grow" value="0" id="custom-a" />
+          </label>
+          <label class="input w-full">
+            $b=$
+            <input type="number" class="grow" value="0" id="custom-b" />
+          </label>
+          <label class="input w-full">
+            $c=$
+            <input type="number" class="grow" value="0" id="custom-c" />
+          </label>
+        </div>
+      </div>
     </div>
   </div>
 </body>

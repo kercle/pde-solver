@@ -173,4 +173,16 @@ import('./pkg').then(wasm => {
   document.getElementById('boundary-function-display').addEventListener('click', () => {
     editFunction('boundary-function-display', 'boundary-function-input');
   });
+
+  document.getElementById('custom-a').addEventListener('change', (event) => {
+    wasm.update_custom_variable(renderer, scene, 'a', event.target.value);
+  });
+
+  document.getElementById('custom-b').addEventListener('change', (event) => {
+    wasm.update_custom_variable(renderer, scene, 'b', event.target.value);
+  });
+
+  document.getElementById('custom-c').addEventListener('change', (event) => {
+    wasm.update_custom_variable(renderer, scene, 'c', event.target.value);
+  });
 }).catch(console.error);

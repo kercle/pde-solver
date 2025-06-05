@@ -138,6 +138,10 @@ impl Renderer {
         );
     }
 
+    pub fn clear_depth(&self) {
+        self.context.clear(WebGl2RenderingContext::DEPTH_BUFFER_BIT);
+    }
+
     pub fn set_uniform_4fv(
         &self,
         shader: &Shader,

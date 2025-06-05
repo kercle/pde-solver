@@ -41,14 +41,17 @@ impl CustomFunction {
         })
     }
 
-    fn callable(&self) -> SourceFn2d {
+    fn callable(&self, custom_variables: Vec<(String, f64)>) -> SourceFn2d {
         let program = self.program.clone();
 
         Box::new(move |p: Vec2<f64>| {
-            let result = program
-                .clone()
-                .with_variables(&[("x", p.x), ("y", p.y)])
-                .evaluate();
+            let mut variables = custom_variables.clone();
+            variables.extend_from_slice(&[("x".to_string(), p.x), ("y".to_string(), p.y)]);
+
+            let variables_ref: Vec<(&str, f64)> =
+                variables.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+
+            let result = program.clone().with_variables(&variables_ref).evaluate();
 
             if let Ok(result) = result {
                 result
@@ -68,9 +71,9 @@ pub struct TestScene {
     boundary_function: CustomFunction,
     solution: Vec<f64>,
 
-    pub red: f64,
-    pub green: f64,
-    pub blue: f64,
+    pub custom_a: f64,
+    pub custom_b: f64,
+    pub custom_c: f64,
 }
 
 impl TestScene {
@@ -186,8 +189,8 @@ impl TestScene {
     fn update_solution(&mut self) -> Result<(), JsValue> {
         let poisson_problem = PoissonProblem::new(
             self.mesh.clone(),
-            self.source_function.callable(),
-            self.boundary_function.callable(),
+            self.source_function.callable(self.get_custom_variables()),
+            self.boundary_function.callable(self.get_custom_variables()),
         );
         let solution = poisson_problem.solve(1.0e-6, 1000)?;
 
@@ -218,6 +221,14 @@ impl TestScene {
         self.update_solution()?;
         Ok(())
     }
+
+    fn get_custom_variables(&self) -> Vec<(String, f64)> {
+        vec![
+            ("a".to_string(), self.custom_a),
+            ("b".to_string(), self.custom_b),
+            ("c".to_string(), self.custom_c),
+        ]
+    }
 }
 
 #[wasm_bindgen]
@@ -243,10 +254,6 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         2.0,
     );
 
-    let red = 255.0;
-    let green = 0.0;
-    let blue = 0.0;
-
     // let mesh: TriangleMesh<Vec2<f64>> =
     //     TriangleMesh::regular_lattice((-1.0, 1.0), (-1.0, 1.0), 31, 31);
     let mesh = TriangleMesh::from_matlab_data(
@@ -257,7 +264,11 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
 
     let source_function = CustomFunction::new("5*pi^2/4*cos(pi*x/2)*sin(pi*y/2)").unwrap();
     let boundary_function = CustomFunction::new("0").unwrap();
-    let poisson_problem = PoissonProblem::new(mesh.clone(), source_function.callable(), |_| 0.0);
+    let poisson_problem = PoissonProblem::new(
+        mesh.clone(),
+        source_function.callable(Vec::new()),
+        |_| 0.0,
+    );
 
     let solution = poisson_problem.solve(1.0e-6, 1000).unwrap();
 
@@ -267,9 +278,9 @@ pub fn init_scene(width: f32, height: f32) -> TestScene {
         source_function,
         boundary_function,
         solution: solution.as_slice().to_vec(),
-        red,
-        green,
-        blue,
+        custom_a: 0.0,
+        custom_b: 0.0,
+        custom_c: 0.0,
     }
 }
 
@@ -412,4 +423,23 @@ pub fn render_with_boundary_function(
     scene.set_boundary_function(boundary_function)?;
     scene.draw(renderer)?;
     Ok(scene.boundary_function.latex_representation.clone())
+}
+
+#[wasm_bindgen]
+pub fn update_custom_variable(
+    renderer: &Renderer,
+    scene: &mut TestScene,
+    variable: String,
+    value: f64,
+) -> Result<(), JsValue> {
+    match variable.as_str() {
+        "a" => scene.custom_a = value,
+        "b" => scene.custom_b = value,
+        "c" => scene.custom_c = value,
+        _ => return Err(JsValue::from_str("Unknown variable")),
+    }
+
+    scene.update_solution()?;
+    scene.draw(renderer)?;
+    Ok(())
 }
