@@ -1,5 +1,5 @@
 use num_traits::Float;
-use std::ops;
+use std::ops::{self, AddAssign, SubAssign};
 
 use crate::linalg::VecN;
 
@@ -56,6 +56,28 @@ impl<T: Float> MatCoo<T> {
         })
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &(usize, usize, T)> {
+        self.entries.iter()
+    }
+
+    pub fn iter_row(
+        &self,
+        row: usize,
+    ) -> impl Iterator<Item = &(usize, usize, T)> {
+        self.entries
+            .iter()
+            .filter(move |&&(r, _, _)| r == row)
+    }
+
+    pub fn iter_col(
+        &self,
+        col: usize,
+    ) -> impl Iterator<Item = &(usize, usize, T)> {
+        self.entries
+            .iter()
+            .filter(move |&&(_, c, _)| c == col)
+    }
+
     pub fn rows(&self) -> usize {
         self.rows
     }
@@ -73,6 +95,31 @@ impl<T: Float> MatCoo<T> {
             }
         }
         diag
+    }
+
+    pub fn transpose(&self) -> MatCoo<T> {
+        let mut transposed_entries = Vec::new();
+
+        for (row, col, value) in &self.entries {
+            transposed_entries.push((*col, *row, *value));
+        }
+
+        transposed_entries.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+
+        MatCoo {
+            rows: self.cols,
+            cols: self.rows,
+            entries: transposed_entries,
+            zero: self.zero,
+        }
+    }
+
+    pub fn norm_l2(&self) -> T {
+        let mut norm = T::zero();
+        for (_, _, value) in &self.entries {
+            norm = norm + *value * *value;
+        }
+        norm.sqrt()
     }
 
     pub fn sub_matrix(&self, rows: &[usize], cols: &[usize]) -> MatCoo<T> {
@@ -156,6 +203,47 @@ impl<T: Float> ops::Mul<VecN<T>> for &MatCoo<T> {
 
     fn mul(self, vec: VecN<T>) -> VecN<T> {
         self * &vec
+    }
+}
+
+impl<T: Float + AddAssign> ops::Mul<&MatCoo<T>> for &MatCoo<T> {
+    type Output = MatCoo<T>;
+
+    fn mul(self, other: &MatCoo<T>) -> MatCoo<T> {
+        assert_eq!(self.cols, other.rows, "Matrix dimensions do not match");
+
+        let mut result = MatCoo::new(self.rows, other.cols);
+
+        for (row, col, value) in &self.entries {
+            for (other_row, other_col, other_value) in &other.entries {
+                if *col == *other_row {
+                    result[(*row, *other_col)] += *value * *other_value;
+                }
+            }
+        }
+
+        result
+    }
+}
+
+impl<T: Float + AddAssign + SubAssign> ops::Sub<&MatCoo<T>> for &MatCoo<T> {
+    type Output = MatCoo<T>;
+
+    fn sub(self, other: &MatCoo<T>) -> MatCoo<T> {
+        assert_eq!(self.rows, other.rows, "Matrix dimensions do not match");
+        assert_eq!(self.cols, other.cols, "Matrix dimensions do not match");
+
+        let mut result = MatCoo::new(self.rows, self.cols);
+
+        for (row, col, value) in &self.entries {
+            result[(*row, *col)] += *value;
+        }
+
+        for (row, col, value) in &other.entries {
+            result[(*row, *col)] -= *value;
+        }
+
+        result
     }
 }
 
