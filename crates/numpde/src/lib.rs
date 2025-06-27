@@ -6,7 +6,7 @@ pub mod d2 {
         apply_zipped,
         linalg::{
             Mat2, MatCoo, Vec2, VecN,
-            solvers::{preconditioners, sparse::solve_cgs},
+            solvers::{preconditioners, sparse::solve_cg},
         },
         mesh::{Triangle, TriangleMesh},
         nintegrate::quad5,
@@ -174,7 +174,7 @@ pub mod d2 {
                 "Submatrix A has incorrect number of rows"
             );
 
-            let red_u_sol = solve_cgs(
+            let red_u_sol = solve_cg(
                 sub_a,
                 sub_b,
                 tolerance,
