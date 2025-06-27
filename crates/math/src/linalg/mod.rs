@@ -5,6 +5,7 @@ mod dn;
 
 pub mod solvers;
 pub mod sparse;
+pub mod dense;
 
 pub use d2::*;
 pub use d3::*;

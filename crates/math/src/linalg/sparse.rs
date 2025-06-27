@@ -1,7 +1,7 @@
 use num_traits::Float;
 use std::ops::{self, AddAssign, SubAssign};
 
-use crate::linalg::VecN;
+use crate::linalg::{VecN, dense::MatDense};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatCoo<T: Float> {
@@ -56,26 +56,27 @@ impl<T: Float> MatCoo<T> {
         })
     }
 
+    pub fn to_dense(&self) -> MatDense<T> {
+        let mut entries = vec![self.zero; self.rows * self.cols];
+
+        for (row, col, value) in &self.entries {
+            let index = row * self.cols + col;
+            entries[index] = *value;
+        }
+
+        MatDense::from_flattened_slice(self.rows, self.cols, &entries)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &(usize, usize, T)> {
         self.entries.iter()
     }
 
-    pub fn iter_row(
-        &self,
-        row: usize,
-    ) -> impl Iterator<Item = &(usize, usize, T)> {
-        self.entries
-            .iter()
-            .filter(move |&&(r, _, _)| r == row)
+    pub fn iter_row(&self, row: usize) -> impl Iterator<Item = &(usize, usize, T)> {
+        self.entries.iter().filter(move |&&(r, _, _)| r == row)
     }
 
-    pub fn iter_col(
-        &self,
-        col: usize,
-    ) -> impl Iterator<Item = &(usize, usize, T)> {
-        self.entries
-            .iter()
-            .filter(move |&&(_, c, _)| c == col)
+    pub fn iter_col(&self, col: usize) -> impl Iterator<Item = &(usize, usize, T)> {
+        self.entries.iter().filter(move |&&(_, c, _)| c == col)
     }
 
     pub fn rows(&self) -> usize {
